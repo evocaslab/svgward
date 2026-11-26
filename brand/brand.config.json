@@ -1,0 +1,10 @@
+{
+  "$comment": "The one place for the tool's name and brand strings (name decided, R-2611240038-12db, hq#175; mark: shield + path, animated: logo-mark-animated.svg). To rename: change `product` here, then the <text> in logo-full*.svg and the name lines in brand.yaml; see ../BRAND.md.",
+  "product": {
+    "id": "svgward",
+    "name": { "uk": "Свгворд", "en": "svgward" },
+    "wordmark": { "uk": "svgward", "en": "svgward" },
+    "descriptor": { "uk": "перевірка й очищення SVG", "en": "SVG checker and sanitiser" },
+    "tagline": { "uk": "Кожен SVG — за списком дозволеного.", "en": "Every SVG, by allowlist." }
+  }
+}

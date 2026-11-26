@@ -1,0 +1,56 @@
+# svgward
+
+Check or sanitise SVG files by an allowlist: no scripts, event handlers, external fetches, entities or editor
+metadata.
+
+svgward is the SVG checker and sanitiser of EvoCASLab: `check` reports, `fix` drops everything outside the allowlist
+and refuses what cannot be made safe. The package is `evocaslab-svgward`, the command is `svgward`. Nothing is
+published on a registry yet: install from a clone.
+
+## Use
+
+```bash
+uv run svgward check FILE...                      # one line per finding; exit 1 on any finding
+uv run svgward check --json FILE...               # one JSON object (schema_version 1)
+uv run svgward fix FILE... [--out FILE]           # rewrite in place (or to --out, one file)
+uv run svgward fix FILE --optimize [--svgo CMD]   # then run svgo and check again
+uv run svgward agent-help                         # the contract: commands, exit codes, --json shapes
+```
+
+Exit codes: 0 clean (or every file fixed), 1 a finding or a refused file, 2 usage error.
+
+Policy: [docs/policy.md](docs/policy.md). Serving headers (CSP, `nosniff`) are the other half of the rule and are not
+this tool's job. Design: [ARCHITECTURE.md](ARCHITECTURE.md), [user stories](docs/user-stories.md),
+[decisions](docs/decisions/), [changelog](CHANGELOG.md).
+
+## Use with AI agents
+
+svgward ships what a coding agent needs: one skill, [skills/svgward/SKILL.md](skills/svgward/SKILL.md) (Agent Skills
+format, no scripts), and `svgward agent-help`, a plain-text page with every command, flag, exit code and `--json`
+shape. Needs svgward 0.2.0 or newer.
+
+```bash
+npx skills add evocaslab/svgward
+```
+
+Or point the agent at `skills/svgward/SKILL.md` in a clone. `check` and `fix` take `--json`; every output carries
+`schema_version` (now 1), bumped only when a key is removed, renamed or retyped. The agent should not install or
+upgrade svgward itself: the user does.
+
+## Develop
+
+```bash
+just q-check   # the gate: ruff format and lint, the import contract, basedpyright, the tests
+just q-bulwark # security scan (bulwark public profile); results in docs/security.md
+```
+
+Agent rules: [AGENTS.md](AGENTS.md). Brand: [BRAND.md](BRAND.md).
+
+## License
+
+Code: either of the Apache License 2.0 ([LICENSE-APACHE](LICENSE-APACHE)) or the MIT license
+([LICENSE-MIT](LICENSE-MIT)), at your option. Documentation text: CC BY 4.0. The Inter font keeps its OFL-1.1. The
+name and logo are not licensed; see [TRADEMARKS.md](TRADEMARKS.md).
+
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in the work by you, as
+defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.
