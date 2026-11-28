@@ -8,7 +8,8 @@ registry names yourself; those are the maintainer's decisions.
 - The behaviour corpus is `tests/corpus.py` (attacks) with `tests/test_svgward.py`. A new rule needs a corpus entry
   first. Allowlist, never denylist: an unlisted element, attribute or namespace is a finding.
 - Fixtures are synthetic; never add a real client's or private repo's SVG.
-- Gate: `just q-check` (ruff, import-linter, basedpyright, pytest). Run it before committing.
+- Gate: `just q-check` (ruff, import-linter, zizmor, basedpyright, pytest). The `gate` CI job runs the same recipe on
+  every pull request and is the required check on `main`; land through a pull request once it is green.
 - Cite the request id (`R-...`) in commits. Work on a branch.
 - Licence (decided, HQ option B): code `MIT OR Apache-2.0`, docs CC BY 4.0, the name and logo reserved
   (`TRADEMARKS.md`). New code and docs take these licences; do not change them.
@@ -20,6 +21,6 @@ registry names yourself; those are the maintainer's decisions.
 
 | Prefix | Meaning |
 | --- | --- |
-| `q-` | quality: `q-fmt`, `q-lint`, `q-types`, `q-test`, `q-needs` (needs.yaml), `q-check` (the gate) |
+| `q-` | quality: `q-fmt`, `q-lint`, `q-types`, `q-test`, `q-needs` (needs.yaml), `q-actions` (zizmor), `q-check` (the gate) |
 
 The root `justfile` imports `just/*.just`.

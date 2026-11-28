@@ -33,6 +33,11 @@ q-needs:
     uv run --script scripts/needs.py lint
     uv run --script scripts/needs.py render --check
 
-# The gate: lint, needs, types, tests.
+# Audit the GitHub workflows and dependabot.yml with zizmor (pinned; offline audits unless GH_TOKEN is set).
 [group('quality')]
-q-check: q-lint q-needs q-types q-test
+q-actions:
+    uvx zizmor@1.32.0 .github
+
+# The gate: lint, needs, actions, types, tests.
+[group('quality')]
+q-check: q-lint q-needs q-actions q-types q-test

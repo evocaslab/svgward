@@ -40,9 +40,13 @@ upgrade svgward itself: the user does.
 ## Develop
 
 ```bash
-just q-check   # the gate: ruff format and lint, the import contract, basedpyright, the tests
+just q-check   # the gate: ruff format and lint, the import contract, zizmor, basedpyright, the tests
 just q-bulwark # security scan (bulwark public profile); results in docs/security.md
 ```
+
+CI runs the same gate on every pull request:
+[![ci](https://github.com/evocaslab/svgward/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/evocaslab/svgward/actions/workflows/ci.yml).
+How to contribute: [CONTRIBUTING.md](CONTRIBUTING.md); how to report a vulnerability: [SECURITY.md](SECURITY.md).
 
 Agent rules: [AGENTS.md](AGENTS.md). Brand: [BRAND.md](BRAND.md).
 

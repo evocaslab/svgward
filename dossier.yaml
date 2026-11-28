@@ -14,9 +14,9 @@ parts:
   contract:
     present: [README.md, CHANGELOG.md]
   trust:
-    present: [LICENSE, TRADEMARKS.md, docs/security.md]
+    present: [LICENSE, TRADEMARKS.md, SECURITY.md, docs/security.md]
   help:
-    exempt: one maintainer and no outside contributions yet; the README Develop section covers setup
+    present: [CONTRIBUTING.md]
   agents:
     present: [AGENTS.md, skills/svgward/SKILL.md]
 boundaries: # import-linter contract in pyproject.toml: no network module
