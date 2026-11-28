@@ -20,6 +20,6 @@ registry names yourself; those are the maintainer's decisions.
 
 | Prefix | Meaning |
 | --- | --- |
-| `q-` | quality: `q-fmt`, `q-lint`, `q-types`, `q-test`, `q-check` (the gate) |
+| `q-` | quality: `q-fmt`, `q-lint`, `q-types`, `q-test`, `q-needs` (needs.yaml), `q-check` (the gate) |
 
 The root `justfile` imports `just/*.just`.
