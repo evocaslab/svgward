@@ -46,6 +46,24 @@ just q-bulwark # security scan (bulwark public profile); results in docs/securit
 
 Agent rules: [AGENTS.md](AGENTS.md). Brand: [BRAND.md](BRAND.md).
 
+## Needs
+
+What this repo needs, by context, is declared in [needs.yaml](needs.yaml) (HQ convention `needs-by-context`).
+`uv run --script scripts/needs.py check --context develop` checks a machine; the table below is generated.
+
+<!-- needs:begin -->
+| Need | Contexts | Level | Why |
+| --- | --- | --- | --- |
+| `git` (tool) | develop, ci, release | required | version control and worktrees |
+| `python` (tool) | run, develop, test, ci, release | required | the interpreter uv installs |
+| `uv` (tool) | develop, test, ci, release | required | installs Python and the dependencies, runs the gate, builds, runs scripts/needs.py |
+| `just` (tool) | develop, ci | required | the gate is `just q-check` |
+| `gh` (tool) | develop | optional | issues and pull requests |
+| `bulwark` (tool) | develop | optional | public-profile security scan (`just q-bulwark`) |
+| `BULWARK_RULES` (env) | develop | optional | the bulwark rules directory for `just q-bulwark` |
+| `pypi.org,files.pythonhosted.org` (network) | develop, ci, release | required | uv sync and uv build fetch the dependencies |
+<!-- needs:end -->
+
 ## License
 
 Code: either of the Apache License 2.0 ([LICENSE-APACHE](LICENSE-APACHE)) or the MIT license

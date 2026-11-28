@@ -27,6 +27,12 @@ q-test:
 q-bulwark:
     bulwark scan static . --rules "${BULWARK_RULES:?set BULWARK_RULES to the bulwark rules directory}" --preset public --format result
 
-# The gate: lint, types, tests.
+# needs.yaml is valid and the README needs table is current (scripts/needs.py, vendored from HQ).
 [group('quality')]
-q-check: q-lint q-types q-test
+q-needs:
+    uv run --script scripts/needs.py lint
+    uv run --script scripts/needs.py render --check
+
+# The gate: lint, needs, types, tests.
+[group('quality')]
+q-check: q-lint q-needs q-types q-test
