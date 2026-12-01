@@ -1,11 +1,16 @@
 # svgward
 
-Check or sanitise SVG files by an allowlist: no scripts, event handlers, external fetches, entities or editor
-metadata.
+svgward checks or sanitises SVG files by an allowlist, for anyone who serves SVGs that come from users or tools.
 
-svgward is the SVG checker and sanitiser of EvoCASLab: `check` reports, `fix` drops everything outside the allowlist
-and refuses what cannot be made safe. The package is `evocaslab-svgward`, the command is `svgward`. Nothing is
-published on a registry yet: install from a clone.
+<img src="brand/logo-full-en.svg" alt="svgward: the svgward logo" height="64">
+
+- **What.** A command with two actions: `check` reports scripts, event handlers, external fetches, entities and editor
+  metadata; `fix` drops everything outside the allowlist and refuses what cannot be made safe.
+- **Why.** An SVG can carry code. With an allowlist, an unlisted element, attribute or namespace is a finding, so a new
+  trick is caught by default.
+- **How.** In a clone, run `uv run svgward check FILE...` (nothing is published on a registry yet).
+
+svgward is the SVG checker and sanitiser of EvoCASLab. The package is `evocaslab-svgward`, the command is `svgward`.
 
 ## Use
 
