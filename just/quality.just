@@ -16,11 +16,12 @@ q-lint:
 q-test:
     cargo test --workspace --locked
 
-# Rewrite tests/golden.json's results from the current code; read the diff: a changed line is a behaviour change.
+# Rewrite tests/golden.json and the skill's agent-help reference from the code; a changed line is a behaviour change.
 [group('quality')]
 q-golden:
     SVGWARD_BLESS=1 cargo test --locked --test golden every_case_matches_golden
-    git diff --stat -- tests/golden.json
+    SVGWARD_BLESS=1 cargo test --locked --test cli skill_reference_is_the_agent_help_page
+    git diff --stat -- tests/golden.json skills/svgward/references
 
 # Long property run of the sanitiser invariant (crates/svgward/tests/props.rs); default about 10 minutes of cases.
 [group('quality')]
