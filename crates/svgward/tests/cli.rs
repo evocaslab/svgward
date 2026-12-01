@@ -118,14 +118,48 @@ fn fix_json_contract() {
     assert_eq!(data["command"], "fix");
     assert_eq!(data["files"][0]["status"], "fixed");
     assert_eq!(data["files"][1], serde_json::json!({"path": clean, "status": "clean", "removed": [], "error": null}));
-    assert_eq!(data["summary"], serde_json::json!({"files": 2, "refused": 0}));
+    assert_eq!(data["summary"], serde_json::json!({"files": 2, "refused": 0, "dry_run": false}));
+}
+
+#[test]
+fn fix_dry_run_reports_and_writes_nothing() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let text = corpus("attack:onload");
+    let src = write(dir.path(), "in.svg", &text);
+    let dst = dir.path().join("out.svg");
+    let dst = dst.to_string_lossy();
+    let (code, stdout, _) = run(&["fix", "--dry-run", &src]);
+    assert_eq!(code, 0, "{stdout}");
+    assert!(stdout.contains(&format!("{src}: would fix, remove 1")), "{stdout}");
+    let (code, stdout, _) = run(&["fix", "--dry-run", "--json", &src, "--out", &dst]);
+    assert_eq!(code, 0, "{stdout}");
+    let data: Value = serde_json::from_str(&stdout).expect("JSON");
+    assert_eq!(data["files"][0]["status"], "fixed");
+    assert_eq!(data["files"][0]["removed"].as_array().map(Vec::len), Some(1));
+    assert_eq!(data["summary"]["dry_run"], true);
+    assert_eq!(std::fs::read_to_string(&src).expect("read"), text);
+    assert!(!dir.path().join("out.svg").exists());
+    assert_eq!(run(&["fix", "--dry-run", "--optimize", &src]).0, 2);
 }
 
 #[test]
 fn agent_help_names_the_contract() {
     let (code, stdout, _) = run(&["agent-help"]);
     assert_eq!(code, 0);
-    for word in ["check", "fix", "--json", "schema_version", "Exit codes"] {
+    for word in ["check", "fix", "--json", "--dry-run", "schema_version", "Exit codes"] {
         assert!(stdout.contains(word), "{word}");
     }
+    assert!(stdout.lines().count() < 150, "agent-help is a short page");
+}
+
+/// The skill ships the page as `skills/svgward/references/agent-help.txt`; `SVGWARD_BLESS=1` (`just q-golden`) rewrites it.
+#[test]
+fn skill_reference_is_the_agent_help_page() {
+    let (_, stdout, _) = run(&["agent-help"]);
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../skills/svgward/references/agent-help.txt");
+    if std::env::var_os("SVGWARD_BLESS").is_some() {
+        std::fs::write(path, &stdout).expect("write the reference");
+    }
+    let saved = std::fs::read_to_string(path).expect("references/agent-help.txt (run just q-golden)");
+    assert_eq!(saved, stdout, "skills/svgward/references/agent-help.txt is stale: run just q-golden");
 }

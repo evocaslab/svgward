@@ -17,7 +17,8 @@ install or upgrade svgward yourself: tell the user the exact command or version 
 ## First step
 
 Run `svgward agent-help`: a plain-text page with every command, flag, exit code and the `--json` shapes. It is the
-contract; this skill only says how to use it.
+contract; this skill only says how to use it. A copy for this version is in
+[references/agent-help.txt](references/agent-help.txt) (generated; the installed binary's page wins).
 
 ## Rules
 
@@ -25,7 +26,8 @@ contract; this skill only says how to use it.
   a refused file, 2 usage error. Every `--json` output has `schema_version` (now 1); stop and tell the user if it is a
   number you do not know.
 - A finding means: fix your own SVG by hand, or run `svgward fix` on it. `fix` rewrites files in place; on files the
-  user did not ask you to change, use `--out` or ask first.
+  user did not ask you to change, run `svgward fix --dry-run --json` first to show what it would remove, then use
+  `--out` or ask.
 - A `refused` file (entities, a `<use>` expansion bomb, an oversize canvas, XML that does not parse) is never fixed:
   report it, do not try to work around the refusal.
 - `check` and `agent-help` never write files; `fix` does, and `fix --optimize` also runs the svgo command it is given.
