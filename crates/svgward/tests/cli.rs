@@ -1,0 +1,131 @@
+//! The command line, ported from the Python CLI tests: exit codes, refusals, `--out`, `--optimize` and the `--json`
+//! contract. Inputs come from `tests/golden.json`, so they are the same corpus entries the Python tests use.
+#![expect(clippy::expect_used, reason = "a test fails loudly on a missing file or a broken run")]
+
+use std::path::Path;
+use std::process::{Command, Output};
+
+use serde_json::Value;
+
+fn corpus(name: &str) -> String {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/golden.json");
+    let doc: Value = serde_json::from_str(&std::fs::read_to_string(path).expect("golden.json")).expect("JSON");
+    let case = doc["cases"].as_array().expect("cases").iter().find(|c| c["name"] == name).expect("corpus entry");
+    case["input"].as_str().expect("input").to_owned()
+}
+
+fn write(dir: &Path, name: &str, text: &str) -> String {
+    let path = dir.join(name);
+    std::fs::write(&path, text).expect("write");
+    path.to_string_lossy().into_owned()
+}
+
+fn run(args: &[&str]) -> (i32, String, Output) {
+    let out = Command::new(env!("CARGO_BIN_EXE_svgward")).args(args).output().expect("run svgward");
+    (out.status.code().expect("exit code"), String::from_utf8_lossy(&out.stdout).into_owned(), out)
+}
+
+#[test]
+fn check_exit_codes() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let good = write(dir.path(), "good.svg", &corpus("benign"));
+    let bad = write(dir.path(), "bad.svg", &corpus("attack:script"));
+    assert_eq!(run(&["check", &good]).0, 0);
+    let (code, stdout, _) = run(&["check", &good, &bad]);
+    assert_eq!(code, 1);
+    assert!(stdout.contains(&format!("{bad}: element <script>")), "{stdout}");
+    assert!(stdout.contains("2 files, 1 with findings"), "{stdout}");
+}
+
+#[test]
+fn usage_errors_exit_2() {
+    assert_eq!(run(&["check"]).0, 2);
+    assert_eq!(run(&["check", "--nope", "x.svg"]).0, 2);
+}
+
+#[test]
+fn fix_refuses_and_leaves_the_file_unchanged() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let text = corpus("attack:xxe");
+    let xxe = write(dir.path(), "xxe.svg", &text);
+    let (code, stdout, _) = run(&["fix", &xxe]);
+    assert_eq!(code, 1);
+    assert!(stdout.contains("refused: entity declaration"), "{stdout}");
+    assert_eq!(std::fs::read_to_string(&xxe).expect("read"), text);
+}
+
+#[test]
+fn fix_writes_out() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let text = corpus("attack:onload");
+    let src = write(dir.path(), "in.svg", &text);
+    let out = dir.path().join("out.svg").to_string_lossy().into_owned();
+    let (code, stdout, _) = run(&["fix", &src, "--out", &out]);
+    assert_eq!(code, 0, "{stdout}");
+    assert!(!std::fs::read_to_string(&out).expect("out").contains("onload"));
+    assert_eq!(std::fs::read_to_string(&src).expect("src"), text);
+    let (code, _, output) = run(&["fix", &src, &src, "--out", &out]);
+    assert_eq!(code, 1);
+    assert!(String::from_utf8_lossy(&output.stderr).contains("--out takes exactly one file"));
+}
+
+#[test]
+fn optimize_runs_the_command_and_checks_again() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let src = write(dir.path(), "in.svg", &corpus("attack:onload"));
+    // A fake svgo that writes a script back: the second check must refuse it.
+    let fake = write(
+        dir.path(),
+        "fake_svgo.sh",
+        "for a; do out=$a; done\nprintf '%s' '<svg xmlns=\"http://www.w3.org/2000/svg\"><script>x</script></svg>' > \"$out\"\n",
+    );
+    let (code, stdout, _) = run(&["fix", &src, "--optimize", "--svgo", &format!("sh {fake}")]);
+    assert_eq!(code, 1);
+    assert!(stdout.contains("svgo output has findings: ['element <script>']"), "{stdout}");
+    let failing = write(dir.path(), "fail.sh", "echo broken >&2\nexit 3\n");
+    let (code, stdout, _) = run(&["fix", &src, "--optimize", "--svgo", &format!("sh {failing}")]);
+    assert_eq!(code, 1);
+    assert!(stdout.contains("refused: svgo failed: broken"), "{stdout}");
+}
+
+#[test]
+fn check_json_contract() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let good = write(dir.path(), "good.svg", &corpus("benign"));
+    let bad = write(dir.path(), "bad.svg", &corpus("attack:script"));
+    let xxe = write(dir.path(), "xxe.svg", &corpus("attack:xxe"));
+    let (code, stdout, _) = run(&["check", "--json", &good, &bad, &xxe]);
+    assert_eq!(code, 1);
+    let data: Value = serde_json::from_str(&stdout).expect("JSON");
+    assert_eq!(data["schema_version"], 1);
+    assert_eq!(data["command"], "check");
+    assert_eq!(data["files"][0], serde_json::json!({"path": good, "status": "clean", "findings": []}));
+    assert_eq!(data["files"][1]["status"], "findings");
+    assert!(data["files"][1]["findings"].as_array().expect("list").contains(&Value::from("element <script>")));
+    assert_eq!(data["files"][2]["status"], "refused");
+    assert_eq!(data["summary"], serde_json::json!({"files": 3, "with_findings": 2}));
+    assert!(stdout.starts_with("{\n  \"schema_version\": 1,\n  \"command\": \"check\",\n"), "key order: {stdout}");
+}
+
+#[test]
+fn fix_json_contract() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let src = write(dir.path(), "in.svg", &corpus("attack:onload"));
+    let clean = write(dir.path(), "clean.svg", &corpus("benign"));
+    let (code, stdout, _) = run(&["fix", "--json", &src, &clean]);
+    assert_eq!(code, 0, "{stdout}");
+    let data: Value = serde_json::from_str(&stdout).expect("JSON");
+    assert_eq!(data["command"], "fix");
+    assert_eq!(data["files"][0]["status"], "fixed");
+    assert_eq!(data["files"][1], serde_json::json!({"path": clean, "status": "clean", "removed": [], "error": null}));
+    assert_eq!(data["summary"], serde_json::json!({"files": 2, "refused": 0}));
+}
+
+#[test]
+fn agent_help_names_the_contract() {
+    let (code, stdout, _) = run(&["agent-help"]);
+    assert_eq!(code, 0);
+    for word in ["check", "fix", "--json", "schema_version", "Exit codes"] {
+        assert!(stdout.contains(word), "{word}");
+    }
+}

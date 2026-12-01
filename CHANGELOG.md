@@ -3,6 +3,16 @@
 All notable changes to svgward. The format follows Keep a Changelog; versions follow semantic versioning. The
 `--json` outputs carry `schema_version`, bumped only when a key is removed, renamed or retyped.
 
+## Unreleased
+
+### Added
+
+- A Rust port in `crates/svgward/` with the same `check`, `fix` and `agent-help` command line, text output, `--json`
+  shapes (`schema_version` 1) and exit codes; the Python version stays the shipped one until the switch-over.
+- `tests/golden.json`: the Python results for every corpus entry plus 35 parity edge cases; the Rust golden test must
+  match it. Decision record `D-261201-rust-port-own-filter`.
+- The gate (`just q-check`, CI job `gate`) runs cargo fmt, clippy, the Rust tests and cargo-deny.
+
 ## 0.2.0 - 2026-11-26
 
 ### Added

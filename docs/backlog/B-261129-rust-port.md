@@ -37,6 +37,16 @@ the Python package first and porting on demand.
 - `just q-check` covers the Rust gate (fmt, clippy, test, cargo-deny) and passes in CI.
 - A `v*` tag produces a GitHub release with binaries; registry publication follows the maintainer's setup.
 
+## Progress
+
+- 2026-12-01, slice 1 (R-2612011438-2ca5): decision record `D-261201-rust-port-own-filter` (own filter on roxmltree);
+  the crate `crates/svgward/` with the same CLI; `tests/golden.json` from the Python code and a Rust golden test that
+  passes on all 60 cases; Rust CLI tests ported; `q-rust` and `q-deny` in `just q-check` and CI. A one-off
+  cross-check of both CLIs on 63 files (text, `--json`, `fix`, missing file, bad UTF-8) found 0 differences.
+- Left (slice 2): switch the shipped command to the binary, remove the Python code (keep `tests/golden.json` as the
+  spec), the release workflow builds binaries on a `v*` tag, update README, SKILL.md and the import contract.
+  The repo has no pre-commit hook or GitHub Action yet, so step 3's "switch" applies only to what exists then.
+
 ## Not in scope
 
 - New checks or policy features during the port.

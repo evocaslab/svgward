@@ -169,6 +169,12 @@ def test_fix_json_contract(tmp_path: Path) -> None:
     assert data["summary"] == {"files": 2, "refused": 0}
 
 
+def test_golden_is_current() -> None:
+    import golden  # noqa: PLC0415 - imports svgward.cli; the path is set above
+
+    assert golden.GOLDEN.read_text(encoding="utf-8") == golden.build(), "run: uv run python tests/golden.py"
+
+
 def test_agent_help_names_the_contract() -> None:
     result = runner.invoke(svgward.app, ["agent-help"])
     assert result.exit_code == 0

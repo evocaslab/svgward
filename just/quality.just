@@ -38,6 +38,18 @@ q-needs:
 q-actions:
     uvx zizmor@1.32.0 .github
 
-# The gate: lint, needs, actions, types, tests.
+# Rust port: format, clippy (warnings are errors), tests including the parity test against tests/golden.json.
 [group('quality')]
-q-check: q-lint q-needs q-actions q-types q-test
+q-rust:
+    cargo fmt --all --check
+    cargo clippy --workspace --all-targets --locked -- -D warnings
+    cargo test --workspace --locked
+
+# Licences, advisories, bans and sources of the Rust dependencies (cargo-deny, deny.toml).
+[group('quality')]
+q-deny:
+    cargo deny --locked check
+
+# The gate: lint, needs, actions, types, tests, the Rust port and its dependencies.
+[group('quality')]
+q-check: q-lint q-needs q-actions q-types q-test q-rust q-deny

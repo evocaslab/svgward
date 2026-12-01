@@ -67,10 +67,13 @@ What this repo needs, by context, is declared in [needs.yaml](needs.yaml) (HQ co
 | `python` (tool) | run, develop, test, ci, release | required | the interpreter uv installs |
 | `uv` (tool) | develop, test, ci, release | required | installs Python and the dependencies, runs the gate, builds, runs scripts/needs.py |
 | `just` (tool) | develop, ci | required | the gate is `just q-check` |
+| `cargo` (tool) | develop, test, ci, release | required | builds and tests the Rust port (`just q-rust`); rustup installs the pinned toolchain |
+| `cargo-deny` (tool) | develop, ci | required | licence, advisory and source check of the Rust dependencies (`just q-deny`) |
 | `gh` (tool) | develop | optional | issues and pull requests |
 | `bulwark` (tool) | develop | optional | public-profile security scan (`just q-bulwark`) |
 | `BULWARK_RULES` (env) | develop | optional | the bulwark rules directory for `just q-bulwark` |
 | `pypi.org,files.pythonhosted.org` (network) | develop, ci, release | required | uv sync and uv build fetch the dependencies |
+| `crates.io,static.crates.io,index.crates.io` (network) | develop, ci, release | required | cargo fetches the Rust dependencies |
 <!-- needs:end -->
 
 ## License
