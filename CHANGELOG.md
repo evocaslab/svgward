@@ -5,13 +5,23 @@ All notable changes to svgward. The format follows Keep a Changelog; versions fo
 
 ## Unreleased
 
-### Added
+### Changed
 
-- A Rust port in `crates/svgward/` with the same `check`, `fix` and `agent-help` command line, text output, `--json`
-  shapes (`schema_version` 1) and exit codes; the Python version stays the shipped one until the switch-over.
-- `tests/golden.json`: the Python results for every corpus entry plus 35 parity edge cases; the Rust golden test must
-  match it. Decision record `D-261201-rust-port-own-filter`.
-- The gate (`just q-check`, CI job `gate`) runs cargo fmt, clippy, the Rust tests and cargo-deny.
+- svgward is now a Rust binary (`crates/svgward/`, install with `cargo install --locked --path crates/svgward`) with
+  the same `check`, `fix` and `agent-help` command line, text output, `--json` shapes (`schema_version` 1, unchanged)
+  and exit codes. The Python package is removed. Decision record `D-261201-rust-port-own-filter`.
+- `tests/golden.json` is the behaviour spec: every corpus case with its exact results, first written from the Python
+  version (all 60 cases matched; only one parser message text differs). `just q-golden` rewrites it after a rule
+  change.
+- The gate (`just q-check`, CI job `gate`) is cargo fmt, clippy, the tests, needs.yaml, zizmor and cargo-deny; the
+  no-network rule is enforced by clippy (`std::net`) and cargo-deny (network crates) instead of import-linter.
+- The `release` workflow builds Linux, macOS and Windows binaries as workflow artifacts (no publish step).
+- A parse error's text after `does not parse:` is the new parser's message.
+
+### Fixed
+
+- Nesting deeper than 512 elements is refused instead of crashing; a size of `.` counts as 0 px instead of
+  crashing; a file that cannot be written, or an svgo command that cannot start, is a refusal instead of a crash.
 
 ## 0.2.0 - 2026-11-26
 

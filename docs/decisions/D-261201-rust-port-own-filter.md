@@ -44,7 +44,8 @@ proved by the golden test, accepting that the rules and the serialiser are ours 
 - Deliberate differences, kept and tested:
   - Nesting deeper than 512 elements is refused (`nesting deeper than 512 elements`); the Python version crashed with
     a `RecursionError` somewhere between 450 and 600 levels.
-  - The text after `does not parse:` is roxmltree's message, not expat's; the golden test compares the prefix only.
+  - The text after `does not parse:` is roxmltree's message, not expat's (the one case that differed was rewritten
+    when the Python code was removed; every other result was the same byte for byte, removal lists included).
   - A size value of `.` counts as 0 px (Python crashed on `float('.')`).
   - A file that cannot be written, or an svgo command that cannot start, is a refusal, not a crash.
 - Bad: ElementTree quirks are copied on purpose (comments outside the root dropped, the text after a removed element

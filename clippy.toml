@@ -4,3 +4,12 @@ allow-expect-in-tests = true
 allow-panic-in-tests = true
 allow-print-in-tests = true
 allow-dbg-in-tests = true
+
+# No network: svgward reads and writes local files only (ARCHITECTURE.md, D-261126-allowlist-offline). With
+# `cargo clippy -D warnings` in the gate, any use of these is an error; deny.toml bans the network crates.
+disallowed-types = [
+    { path = "std::net::TcpStream", reason = "svgward makes no network call" },
+    { path = "std::net::TcpListener", reason = "svgward makes no network call" },
+    { path = "std::net::UdpSocket", reason = "svgward makes no network call" },
+    { path = "std::net::ToSocketAddrs", reason = "svgward makes no network call" },
+]

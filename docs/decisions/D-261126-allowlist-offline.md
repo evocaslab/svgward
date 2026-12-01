@@ -23,9 +23,9 @@ that can carry scripts, event handlers, external fetches, entities and CSS impor
 
 | Option | Fits the drivers | Cost | Hard to undo | Evidence |
 | --- | --- | --- | --- | --- |
-| **Allowlist of elements, attributes, namespaces and URL schemes; refuse entities, expansion bombs, oversize and unparsable input; no network module imported** (chosen) | yes | a rare legitimate feature needs a list entry | no | `src/svgward/cli.py`, `tests/corpus.py`, the import-linter contract in `pyproject.toml` |
+| **Allowlist of elements, attributes, namespaces and URL schemes; refuse entities, expansion bombs, oversize and unparsable input; no network module imported** (chosen) | yes | a rare legitimate feature needs a list entry | no | `crates/svgward/src/rules.rs`, `tests/golden.json`, the network bans in `clippy.toml` and `deny.toml` (the Python version had `src/svgward/cli.py` and an import-linter contract) |
 | Denylist of known bad names | no: misses new tricks | none | no | docs/policy.md |
-| Fix everything, never refuse | no: an entity or bomb cannot be fixed safely | none | no | `tests/test_svgward.py::test_dos_samples_are_refused` |
+| Fix everything, never refuse | no: an entity or bomb cannot be fixed safely | none | no | `crates/svgward/tests/golden.rs::dos_samples_are_refused` |
 
 ## Decision
 

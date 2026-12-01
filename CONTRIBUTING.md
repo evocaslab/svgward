@@ -6,7 +6,7 @@ come within a week, and a closed issue is not a verdict on you. Forks are welcom
 ## Set up and check
 
 ```bash
-just q-check   # ruff format and lint, the import contract, zizmor, basedpyright, the tests
+just q-check   # cargo fmt and clippy, the tests, needs.yaml, zizmor, cargo-deny
 ```
 
 CI runs the same `just q-check` on every pull request; the `gate` job must be green before a merge.
@@ -14,7 +14,8 @@ CI runs the same `just q-check` on every pull request; the `gate` job must be gr
 ## A change
 
 1. Open an issue before a large change, so we agree on the direction.
-2. A new or changed rule starts with an entry in the attack corpus (`tests/corpus.py`). The policy is an allowlist:
+2. A new or changed rule starts with a case in `tests/golden.json` (a `name` and an `input`; `just q-golden` fills
+   in the results, and the diff shows what changed). The policy is an allowlist:
    an unlisted element, attribute or namespace is a finding, never a pass.
 3. Fixtures are synthetic SVGs you made; never add someone else's file.
 4. A change to a `--json` output or `svgward agent-help` gets a `CHANGELOG.md` line (and a `schema_version` bump when
