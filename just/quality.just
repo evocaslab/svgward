@@ -22,6 +22,11 @@ q-golden:
     SVGWARD_BLESS=1 cargo test --locked --test golden every_case_matches_golden
     git diff --stat -- tests/golden.json
 
+# Long property run of the sanitiser invariant (crates/svgward/tests/props.rs); default about 10 minutes of cases.
+[group('quality')]
+q-fuzz cases="10000000":
+    PROPTEST_CASES="{{cases}}" cargo test --release --locked --test props
+
 # Bulwark public-profile scan; needs `bulwark` on PATH and BULWARK_RULES (findings: fix or record in docs/security.md)
 [group('quality')]
 q-bulwark:

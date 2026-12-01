@@ -25,6 +25,6 @@ registry names yourself; those are the maintainer's decisions.
 
 | Prefix | Meaning |
 | --- | --- |
-| `q-` | quality: `q-fmt`, `q-lint` (fmt check, clippy), `q-test`, `q-golden` (rewrite tests/golden.json), `q-needs` (needs.yaml), `q-actions` (zizmor), `q-deny` (cargo-deny), `q-check` (the gate) |
+| `q-` | quality: `q-fmt`, `q-lint` (fmt check, clippy), `q-test`, `q-golden` (rewrite tests/golden.json), `q-fuzz` (long property run), `q-needs` (needs.yaml), `q-actions` (zizmor), `q-deny` (cargo-deny), `q-check` (the gate) |
 
 The root `justfile` imports `just/*.just`.

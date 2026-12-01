@@ -51,6 +51,7 @@ upgrade svgward itself: the user does.
 ```bash
 just q-check   # the gate: cargo fmt and clippy, the tests, needs.yaml, zizmor, cargo-deny
 just q-golden  # rewrite tests/golden.json's results after a rule change; the diff is the behaviour change
+just q-fuzz    # long property run of the sanitiser (10 million cases, about 10 minutes); a failure is saved and replayed
 just q-bulwark # security scan (bulwark public profile); results in docs/security.md
 ```
 
