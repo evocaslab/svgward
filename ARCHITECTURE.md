@@ -1,8 +1,10 @@
 # Architecture
 
-Reviewed against the code on 2026-11-26.
+Reviewed against the code on 2026-12-01.
 
-`svgward` is one Python module, `src/svgward/cli.py`, with a Typer command line (`svgward`) on top.
+`svgward` is one Python module, `src/svgward/cli.py`, with a Typer command line (`svgward`) on top. A Rust port with
+the same command line lives next to it in `crates/svgward/` and replaces the Python code once it is switched over
+(`B-261129-rust-port`, [D-261201-rust-port-own-filter](docs/decisions/D-261201-rust-port-own-filter.md)).
 
 ## Context
 
@@ -44,5 +46,16 @@ fix:   sanitize() drops every finding, serialises, re-inspects; --optimize runs 
 - No network: an import-linter contract (`pyproject.toml`, run by `just q-lint`) forbids network modules
   ([D-261126-allowlist-offline](docs/decisions/D-261126-allowlist-offline.md)).
 - `--json` and `agent-help` are the machine contract (`SCHEMA_VERSION` in `cli.py`).
+
+## Rust port
+
+- `crates/svgward/src/rules.rs`: the allowlist tables and the href, CSS and size rules; `tree.rs`: parsing with
+  `roxmltree` into an owned tree and writing it back byte for byte as ElementTree did; `lib.rs`: `inspect` and
+  `sanitize`; `main.rs`: the clap command line, text and `--json` output; `pyrepr.rs`: Python's `repr()` for finding
+  texts.
+- Parity: `tests/golden.py` writes `tests/golden.json` from the Python code (kept current by
+  `test_golden_is_current`); `crates/svgward/tests/golden.rs` requires the same findings, statuses and output from
+  the Rust code. Deliberate differences are listed in the decision record.
+- Gate: `just q-rust` (fmt, clippy, tests) and `just q-deny` (cargo-deny) are part of `just q-check`.
 
 See also [docs/user-stories.md](docs/user-stories.md).

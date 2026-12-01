@@ -107,6 +107,75 @@ BENIGN: Final = f"""<svg {NS} {XNS} viewBox="0 0 64 64" role="img" aria-labelled
 </svg>
 """
 
+# Parity cases for the Rust port (B-261129-rust-port): no new rules, only the edges of parsing, the walk order, the
+# finding texts and the serialisation, so `tests/golden.json` pins them for both implementations.
+PARITY: Final[dict[str, str]] = {
+    "tail-dropped": f"<svg {NS}><g>a<script>x</script>b<rect width='1'/>c<foo/>d</g></svg>",
+    "empty-after-removal": f"<svg {NS}><g><script>x</script></g><g>\n</g></svg>",
+    "escapes": (
+        f"<svg {NS}><text x='1&#9;2' y='a\tb\nc' class='&lt;&gt;&amp;&quot;'>a &amp; &lt; &gt; \" ' "
+        "<![CDATA[x<y&z]]></text><desc>&#10;line&#13;</desc></svg>"
+    ),
+    "xml-space-lang": f"<svg {NS} xml:space='preserve' xml:lang='uk' lang='uk'><text xml:base='/x'>t</text></svg>",
+    "editor-nested": (
+        f"<svg {NS} xmlns:inkscape='http://www.inkscape.org/namespaces/inkscape' inkscape:version='1.3'"
+        " xmlns:x='urn:x'><x:wrap><rect width='1'/></x:wrap><metadata><x:y/></metadata>"
+        "<g inkscape:label='L' x:z='1'><rect width='2'/></g></svg>"
+    ),
+    "no-namespace-root": "<svg><rect width='1'/></svg>",
+    "html-root": "<html xmlns='http://www.w3.org/1999/xhtml'><body/></html>",
+    "pi-inside-and-case": f"<?XML-stylesheet href='a.css'?><svg {NS}><?php echo 1 ?><rect width='1'/></svg>",
+    "xml-decl-only": f"<?xml version='1.0' encoding='UTF-8'?>\n<svg {NS}><rect width='1'/></svg>\n",
+    "plain-doctype": (
+        f"<!DOCTYPE svg PUBLIC '-//W3C//DTD SVG 1.1//EN' 'http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd'><svg {NS}/>"
+    ),
+    "attribute-names": (
+        f"<svg {NS} data-x='1' aria-label='a' ONCLICK='x' foo='1' Data-y='2'><rect width='1' onFocus='y'/></svg>"
+    ),
+    "css-comment-and-local": (
+        f"<svg {NS}><style>/* url(https://evil.example/c) */ .a {{ fill: url( '#g' ) }} .b {{ fill: url(\"#h\") }}"
+        "</style><rect class='a' width='1'/></svg>"
+    ),
+    "css-quoted-remote": f"<svg {NS}><rect width='1' style='fill:url(\"https://evil.example/q\")'/></svg>",
+    "css-expression": f"<svg {NS}><rect width='1' style='width: Expression (alert(1))'/></svg>",
+    "css-hex-escape-import": f"<svg {NS}><style>@\\69 mport 'x.css';</style></svg>",
+    "repr-quotes": (
+        f"<svg {NS}><a href=\"it's\"><rect width='1'/></a><a href='say \"hi\" it&apos;s'/><a href='back\\slash'/></svg>"
+    ),
+    "long-href": f"<svg {NS}><use href='https://evil.example/{'a' * 80}'/></svg>",
+    "use-cycle": f"<svg {NS}><g id='a'><use href='#b'/></g><g id='b'><use href='#a'/></g></svg>",
+    "use-small": f"<svg {NS} {XNS}><defs><circle id='c' r='1'/></defs><use href='#c'/><use xlink:href='#c'/></svg>",
+    "size-px-over": f"<svg {NS} width='20000px'><rect width='1'/></svg>",
+    "size-ok": f"<svg {NS} width=' 100.5px ' height='10'><rect width='1'/></svg>",
+    "size-percent": f"<svg {NS} width='100%' height='1.2.3'><rect width='1'/></svg>",
+    "animate-ok-and-bad": (
+        f"<svg {NS}><rect width='1'><animate attributeName='opacity' values='0;1' dur='1s'/>"
+        "<set attributeName='onclick' to='x'/><animate attributeName='STYLE'/></rect></svg>"
+    ),
+    "image-data": (
+        f"<svg {NS}><image href=' data:image/PNG;base64,iVBO\n Rw0K== ' width='1'/>"
+        "<image href='data:image/gif;base64,R0lG' width='1'/><image href='data:image/svg+xml,x'/></svg>"
+    ),
+    "a-schemes": (
+        f"<svg {NS}><a href='HTTPS://example.org/'/><a href='mailto:a@example.org'/><a href=' java\tscript:x'/>"
+        "<a href='ftp://example.org/'/><rect href='https://example.org/' width='1'/></svg>"
+    ),
+    "non-ascii": f"<svg {NS}><title>Привіт ✓</title><a href='https://приклад.укр/'/><use href='héllo'/></svg>",
+    "comments-everywhere": f"<!-- before --><svg {NS}><!-- in --><g><!-- deep --></g></svg><!-- after -->",
+    "entity-in-comment": f"<svg {NS}><!-- <!ENTITY x 'y'> --></svg>",
+    "style-cdata": f"<svg {NS}><style><![CDATA[ .a > .b {{ fill: red }} ]]></style></svg>",
+    "nested-svg-switch": (
+        f"<svg {NS}><svg x='1'><rect width='1'/></svg><switch><foreignObject><p>x</p></foreignObject>"
+        "<text systemLanguage='en'>t</text></switch></svg>"
+    ),
+    "filter-url-attr": (
+        f"<svg {NS}><rect width='1' filter='url(https://evil.example/f#x)' mask='url(#m)' clip-path=' url(#c)'/></svg>"
+    ),
+    "unparsable": f"<svg {NS}><g></svg>",
+    "crlf": f"<svg {NS}>\r\n<text>a\r\nb</text>\r\n</svg>\r\n",
+    "trailing-newlines": f"<svg {NS}/>\n\n",
+}
+
 # feature -> substring the output must still contain
 BENIGN_FEATURES: Final[dict[str, str]] = {
     "viewBox": 'viewBox="0 0 64 64"',

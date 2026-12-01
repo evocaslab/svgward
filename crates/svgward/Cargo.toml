@@ -1,0 +1,30 @@
+[package]
+name = "svgward"
+version = "0.2.0"
+description = "Check or sanitise SVG files by an allowlist: no scripts, handlers, external fetches or entities."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# Registry names wait on the family naming rule (evocaslab-svgward); publishing is the maintainer's step (AGENTS.md).
+publish = false
+
+[lints]
+workspace = true
+
+# Exact pins; each is the smallest crate for its job.
+[dependencies]
+# Command line: subcommands, usage errors exit 2 as before.
+clap = { version = "=4.6.9", features = ["derive"] }
+# Allowlist patterns (CSS, URLs, processing instructions); no backreferences or lookaround, see rules.rs.
+regex = "=1.13.2"
+# XML parsing: read-only, no network, refuses unknown entities; DTD allowed only after the <!ENTITY pre-check.
+roxmltree = "=0.21.2"
+# The --json contract.
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+# Splits the --svgo command as Python's shlex did.
+shlex = "=2.0.1"
+
+[dev-dependencies]
+tempfile = "=3.27.0"
