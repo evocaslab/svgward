@@ -2,7 +2,7 @@
 name: svgward
 description: Check or sanitise SVG files with the svgward CLI by an allowlist - no scripts, event handlers, external fetches, entities or editor metadata. Use when you write, edit, accept or commit an SVG (an icon, logo, diagram or user upload), or when asked whether an SVG is safe to serve or embed.
 license: MIT
-compatibility: svgward 0.2.0 or newer (agent-help and schema_version 1 in every --json output); Python 3.14 with uv.
+compatibility: svgward 0.2.0 or newer (agent-help and schema_version 1 in every --json output); the svgward binary on PATH.
 allowed-tools: Bash(svgward check *) Bash(svgward agent-help) Bash(svgward --help)
 metadata:
   repo: evocaslab/svgward

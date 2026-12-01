@@ -1,5 +1,5 @@
-//! The command line, ported from the Python CLI tests: exit codes, refusals, `--out`, `--optimize` and the `--json`
-//! contract. Inputs come from `tests/golden.json`, so they are the same corpus entries the Python tests use.
+//! The command line: exit codes, refusals, `--out`, `--optimize` and the `--json` contract. Inputs are cases of
+//! `tests/golden.json`.
 #![expect(clippy::expect_used, reason = "a test fails loudly on a missing file or a broken run")]
 
 use std::path::Path;

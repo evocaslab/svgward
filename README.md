@@ -8,19 +8,23 @@ svgward checks or sanitises SVG files by an allowlist, for anyone who serves SVG
   metadata; `fix` drops everything outside the allowlist and refuses what cannot be made safe.
 - **Why.** An SVG can carry code. With an allowlist, an unlisted element, attribute or namespace is a finding, so a new
   trick is caught by default.
-- **How.** In a clone, run `uv run svgward check FILE...` (nothing is published on a registry yet).
+- **How.** Install from a clone with `cargo install --locked --path crates/svgward`, then run `svgward check FILE...`
+  (nothing is published on a registry yet).
 
 svgward is the SVG checker and sanitiser of EvoCASLab. The package is `evocaslab-svgward`, the command is `svgward`.
 
 ## Use
 
 ```bash
-uv run svgward check FILE...                      # one line per finding; exit 1 on any finding
-uv run svgward check --json FILE...               # one JSON object (schema_version 1)
-uv run svgward fix FILE... [--out FILE]           # rewrite in place (or to --out, one file)
-uv run svgward fix FILE --optimize [--svgo CMD]   # then run svgo and check again
-uv run svgward agent-help                         # the contract: commands, exit codes, --json shapes
+svgward check FILE...                      # one line per finding; exit 1 on any finding
+svgward check --json FILE...               # one JSON object (schema_version 1)
+svgward fix FILE... [--out FILE]           # rewrite in place (or to --out, one file)
+svgward fix FILE --optimize [--svgo CMD]   # then run svgo and check again
+svgward agent-help                         # the contract: commands, exit codes, --json shapes
 ```
+
+In a clone without installing, `cargo run --quiet --` stands for `svgward`. A `v*` tag builds Linux, macOS and
+Windows binaries in the `release` workflow (kept as workflow artifacts).
 
 Exit codes: 0 clean (or every file fixed), 1 a finding or a refused file, 2 usage error.
 
@@ -45,7 +49,8 @@ upgrade svgward itself: the user does.
 ## Develop
 
 ```bash
-just q-check   # the gate: ruff format and lint, the import contract, zizmor, basedpyright, the tests
+just q-check   # the gate: cargo fmt and clippy, the tests, needs.yaml, zizmor, cargo-deny
+just q-golden  # rewrite tests/golden.json's results after a rule change; the diff is the behaviour change
 just q-bulwark # security scan (bulwark public profile); results in docs/security.md
 ```
 
@@ -64,16 +69,17 @@ What this repo needs, by context, is declared in [needs.yaml](needs.yaml) (HQ co
 | Need | Contexts | Level | Why |
 | --- | --- | --- | --- |
 | `git` (tool) | develop, ci, release | required | version control and worktrees |
-| `python` (tool) | run, develop, test, ci, release | required | the interpreter uv installs |
-| `uv` (tool) | develop, test, ci, release | required | installs Python and the dependencies, runs the gate, builds, runs scripts/needs.py |
+| `cargo` (tool) | develop, test, ci, release | required | builds and tests svgward (`just q-lint`, `just q-test`); rustup installs the pinned toolchain |
+| `cargo-deny` (tool) | develop, ci | required | licence, advisory, ban (no network crates) and source check of the dependencies (`just q-deny`) |
 | `just` (tool) | develop, ci | required | the gate is `just q-check` |
-| `cargo` (tool) | develop, test, ci, release | required | builds and tests the Rust port (`just q-rust`); rustup installs the pinned toolchain |
-| `cargo-deny` (tool) | develop, ci | required | licence, advisory and source check of the Rust dependencies (`just q-deny`) |
+| `uv` (tool) | develop, ci | required | runs scripts/needs.py and zizmor (`just q-needs`, `just q-actions`) |
+| `python` (tool) | develop, ci | required | the interpreter uv installs for the gate's helper scripts |
+| `svgo` (tool) | run | optional | `svgward fix --optimize` runs it (or the `--svgo` command) |
 | `gh` (tool) | develop | optional | issues and pull requests |
 | `bulwark` (tool) | develop | optional | public-profile security scan (`just q-bulwark`) |
 | `BULWARK_RULES` (env) | develop | optional | the bulwark rules directory for `just q-bulwark` |
-| `pypi.org,files.pythonhosted.org` (network) | develop, ci, release | required | uv sync and uv build fetch the dependencies |
 | `crates.io,static.crates.io,index.crates.io` (network) | develop, ci, release | required | cargo fetches the Rust dependencies |
+| `pypi.org,files.pythonhosted.org` (network) | develop, ci | required | uv fetches zizmor and the helper scripts' dependencies |
 <!-- needs:end -->
 
 ## License

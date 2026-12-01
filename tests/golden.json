@@ -972,14 +972,14 @@
       "check": {
         "status": "refused",
         "findings": [
-          "refused: does not parse: mismatched tag: line 1, column 45"
+          "refused: does not parse: expected 'g' tag, not 'svg' at 1:44"
         ]
       },
       "fix": {
         "status": "refused",
         "removed": [],
         "output": null,
-        "error": "does not parse: mismatched tag: line 1, column 45"
+        "error": "does not parse: expected 'g' tag, not 'svg' at 1:44"
       }
     },
     {

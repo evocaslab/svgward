@@ -1,30 +1,32 @@
 # needs.yaml: what this repo needs, by context. Convention: HQ practices/needs-by-context.md (v1).
 # contexts: run | develop | test | ci | release.  level: required | optional.  Never a secret value.
-# Package dependencies stay in pyproject.toml; svgward reads and writes local files only (no network at run time).
+# Crate dependencies stay in Cargo.toml; svgward reads and writes local files only (no network at run time).
 version: 1
 needs:
   - {kind: tool, name: git, contexts: [develop, ci, release], level: required, why: "version control and worktrees",
      check: command, fix: install git}
-  - {kind: tool, name: python, pinned_by: .python-version, contexts: [run, develop, test, ci, release], level: required,
-     why: "the interpreter uv installs", check: command}
-  - {kind: tool, name: uv, contexts: [develop, test, ci, release], level: required,
-     why: "installs Python and the dependencies, runs the gate, builds, runs scripts/needs.py", check: command,
-     fix: "curl -LsSf https://astral.sh/uv/install.sh | sh"}  # bulwark:ignore agent-pipe-to-shell install hint text, never run by a script
+  - {kind: tool, name: cargo, pinned_by: rust-toolchain.toml, contexts: [develop, test, ci, release], level: required,
+     why: "builds and tests svgward (`just q-lint`, `just q-test`); rustup installs the pinned toolchain",
+     check: command, fix: "install rustup"}
+  - {kind: tool, name: cargo-deny, contexts: [develop, ci], level: required,
+     why: "licence, advisory, ban (no network crates) and source check of the dependencies (`just q-deny`)",
+     check: command, fix: "cargo install --locked cargo-deny"}
   - {kind: tool, name: just, min: "1.40", contexts: [develop, ci], level: required, why: "the gate is `just q-check`",
      check: command}
-  - {kind: tool, name: cargo, pinned_by: rust-toolchain.toml, contexts: [develop, test, ci, release], level: required,
-     why: "builds and tests the Rust port (`just q-rust`); rustup installs the pinned toolchain", check: command,
-     fix: "install rustup"}
-  - {kind: tool, name: cargo-deny, contexts: [develop, ci], level: required,
-     why: "licence, advisory and source check of the Rust dependencies (`just q-deny`)", check: command,
-     fix: "cargo install --locked cargo-deny"}
+  - {kind: tool, name: uv, contexts: [develop, ci], level: required,
+     why: "runs scripts/needs.py and zizmor (`just q-needs`, `just q-actions`)", check: command,
+     fix: "curl -LsSf https://astral.sh/uv/install.sh | sh"}  # bulwark:ignore agent-pipe-to-shell install hint text, never run by a script
+  - {kind: tool, name: python, pinned_by: .python-version, contexts: [develop, ci], level: required,
+     why: "the interpreter uv installs for the gate's helper scripts", check: command}
+  - {kind: tool, name: svgo, contexts: [run], level: optional, fallback: "skip `fix --optimize`",
+     why: "`svgward fix --optimize` runs it (or the `--svgo` command)", check: command, fix: "npm install -g svgo"}
   - {kind: tool, name: gh, contexts: [develop], level: optional, fallback: "use the GitHub web UI",
      why: "issues and pull requests", check: command, fix: "install GitHub CLI, then: gh auth login"}
   - {kind: tool, name: bulwark, contexts: [develop], level: optional, fallback: "skip `just q-bulwark`; CI does not run it",
      why: "public-profile security scan (`just q-bulwark`)", check: command}
   - {kind: env, names: [BULWARK_RULES], contexts: [develop], level: optional, fallback: "skip `just q-bulwark`",
      why: "the bulwark rules directory for `just q-bulwark`", check: env}
-  - {kind: network, hosts: [pypi.org, files.pythonhosted.org], contexts: [develop, ci, release], level: required,
-     why: "uv sync and uv build fetch the dependencies", check: none}
   - {kind: network, hosts: [crates.io, static.crates.io, index.crates.io], contexts: [develop, ci, release],
      level: required, why: "cargo fetches the Rust dependencies", check: none}
+  - {kind: network, hosts: [pypi.org, files.pythonhosted.org], contexts: [develop, ci], level: required,
+     why: "uv fetches zizmor and the helper scripts' dependencies", check: none}

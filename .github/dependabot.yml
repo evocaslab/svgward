@@ -2,7 +2,7 @@
 # https://github.com/evocaslab/hq/blob/main/practices/supply-chain-security.md
 version: 2
 updates:
-  - package-ecosystem: uv
+  - package-ecosystem: cargo
     directory: /
     schedule:
       interval: weekly

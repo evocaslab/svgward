@@ -19,5 +19,5 @@ parts:
     present: [CONTRIBUTING.md]
   agents:
     present: [AGENTS.md, skills/svgward/SKILL.md]
-boundaries: # import-linter contract in pyproject.toml: no network module
-  cmd: [uv, run, --frozen, lint-imports]
+boundaries: # no network: cargo-deny bans the network crates (deny.toml); clippy.toml forbids std::net
+  cmd: [cargo, deny, --locked, check, bans]

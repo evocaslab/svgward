@@ -17,6 +17,22 @@ confidence-threshold = 0.9
 multiple-versions = "warn"
 wildcards = "deny"
 allow-wildcard-paths = true
+# No network (D-261126-allowlist-offline): HTTP, TLS, socket and async-runtime crates may not enter the tree.
+deny = [
+    { crate = "reqwest", reason = "svgward makes no network call" },
+    { crate = "ureq", reason = "svgward makes no network call" },
+    { crate = "hyper", reason = "svgward makes no network call" },
+    { crate = "curl", reason = "svgward makes no network call" },
+    { crate = "isahc", reason = "svgward makes no network call" },
+    { crate = "attohttpc", reason = "svgward makes no network call" },
+    { crate = "minreq", reason = "svgward makes no network call" },
+    { crate = "socket2", reason = "svgward makes no network call" },
+    { crate = "mio", reason = "svgward makes no network call" },
+    { crate = "tokio", reason = "svgward makes no network call" },
+    { crate = "rustls", reason = "svgward makes no network call" },
+    { crate = "native-tls", reason = "svgward makes no network call" },
+    { crate = "openssl", reason = "svgward makes no network call" },
+]
 
 [sources]
 unknown-registry = "deny"
