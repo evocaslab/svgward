@@ -5,6 +5,12 @@ All notable changes to svgward. The format follows Keep a Changelog; versions fo
 
 ## Unreleased
 
+### Added
+
+- A property test of the sanitiser invariant (`crates/svgward/tests/props.rs`, proptest): generated SVG trees
+  with scripts, handlers, external references, CSS imports and nested `foreignObject`; `fix` output must check clean,
+  keep none of them and be a fixed point. 256 cases in the gate, `just q-fuzz [cases]` for a long run.
+
 ### Changed
 
 - svgward is now a Rust binary (`crates/svgward/`, install with `cargo install --locked --path crates/svgward`) with
