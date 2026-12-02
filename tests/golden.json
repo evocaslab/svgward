@@ -688,7 +688,7 @@
       "fix": {
         "status": "clean",
         "removed": [],
-        "output": "<svg xmlns=\"http://www.w3.org/2000/svg\"><text x=\"1&#09;2\" y=\"a b c\" class=\"&lt;&gt;&amp;&quot;\">a &amp; &lt; &gt; \" ' x&lt;y&amp;z</text><desc>\nline\r</desc></svg>",
+        "output": "<svg xmlns=\"http://www.w3.org/2000/svg\"><text x=\"1&#09;2\" y=\"a b c\" class=\"&lt;&gt;&amp;&quot;\">a &amp; &lt; &gt; \" ' x&lt;y&amp;z</text><desc>\nline&#13;</desc></svg>",
         "error": null
       }
     },
