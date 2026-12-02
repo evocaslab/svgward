@@ -112,10 +112,8 @@ fn fixed_output_is_a_fixed_point() {
     for case in load().cases {
         let Some(output) = case.fix.output else { continue };
         let (again, removed) = svgward::sanitize(&output).expect("fixed output parses");
-        // A `&#13;` in text is written back as a raw CR, as ElementTree did; reading it again makes it a LF
-        // (B-261201-fix-escape-cr-in-text). Every other output is a fixed point.
         assert!(removed.is_empty(), "{}: second fix removed {removed:?}", case.name);
-        assert!(again == output || output.contains('\r'), "{}: fix is not idempotent", case.name);
+        assert!(again == output, "{}: fix is not idempotent", case.name);
     }
 }
 

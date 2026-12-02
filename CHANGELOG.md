@@ -18,6 +18,8 @@ All notable changes to svgward. The format follows Keep a Changelog; versions fo
 
 ### Changed
 
+- `fix` writes a carriage return in text as `&#13;` (attributes already did), so a second `fix` no longer turns it
+  into a line feed.
 - svgward is now a Rust binary (`crates/svgward/`, install with `cargo install --locked --path crates/svgward`) with
   the same `check`, `fix` and `agent-help` command line, text output, `--json` shapes (`schema_version` 1, unchanged)
   and exit codes. The Python package is removed. Decision record `D-261201-rust-port-own-filter`.
