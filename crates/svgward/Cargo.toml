@@ -9,6 +9,11 @@ repository.workspace = true
 # Registry names wait on the family naming rule (evocaslab-svgward); publishing is the maintainer's step (AGENTS.md).
 publish = false
 
+# Explicit binary name (the naming rule wants it written down, not inferred from the package).
+[[bin]]
+name = "svgward"
+path = "src/main.rs"
+
 [lints]
 workspace = true
 
