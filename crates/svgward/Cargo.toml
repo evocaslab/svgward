@@ -20,7 +20,7 @@ workspace = true
 # Exact pins; each is the smallest crate for its job.
 [dependencies]
 # Command line: subcommands, usage errors exit 2 as before.
-clap = { version = "=4.6.9", features = ["derive"] }
+clap = { version = "=4.6.10", features = ["derive"] }
 # Allowlist patterns (CSS, URLs, processing instructions); no backreferences or lookaround, see rules.rs.
 regex = "=1.13.2"
 # XML parsing: read-only, no network, refuses unknown entities; DTD allowed only after the <!ENTITY pre-check.
