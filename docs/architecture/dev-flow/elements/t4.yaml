@@ -1,0 +1,6 @@
+id: t4
+kind: component
+name: "T4 dependency bots"
+tags: [tier]
+lane: Nightly
+description: "Dependabot bumps and cargo-deny advisories; findings become backlog items."

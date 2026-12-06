@@ -1,0 +1,6 @@
+id: main
+kind: component
+name: "main"
+tags: [tier, final]
+lane: Main
+description: "Lands only through a green pull request. A CLI tool: no deploy, no registry publish."

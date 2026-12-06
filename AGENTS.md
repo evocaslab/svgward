@@ -21,6 +21,11 @@ registry names yourself; those are the maintainer's decisions.
   `SCHEMA_VERSION` and gets a CHANGELOG line; keep `skills/svgward/SKILL.md` in step.
 - CI workflows in `.github/workflows/` run the gate only; the release workflow runs on a `v*` tag or by hand, builds only (binaries as workflow artifacts), and has no publish step.
 
+- Conformance: dev-flow
+- Development flow: this repo follows [HQ dev-flow](https://github.com/evocaslab/hq/blob/main/practices/dev-flow.md)
+  (kind: CLI tool; tiers T0 to T4, landing through the pull request gate, release build on a `v*` tag); its path is the
+  Atlas model `docs/architecture/dev-flow/`.
+
 ## Recipes
 
 | Prefix | Meaning |
