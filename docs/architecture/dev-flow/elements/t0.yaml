@@ -1,0 +1,6 @@
+id: t0
+kind: component
+name: "T0 commit"
+tags: [tier]
+lane: Commit
+description: "prek hook no-backlog-files on the staged files; blocks the commit."

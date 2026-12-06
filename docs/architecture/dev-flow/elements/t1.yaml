@@ -1,0 +1,6 @@
+id: t1
+kind: component
+name: "T1 push"
+tags: [tier]
+lane: Push
+description: "just q-check run locally before the pull request; advisory."

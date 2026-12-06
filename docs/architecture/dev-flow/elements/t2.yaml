@@ -1,0 +1,6 @@
+id: t2
+kind: component
+name: "T2 pull request gate"
+tags: [tier]
+lane: Land
+description: "CI job gate = just q-check (fmt, clippy -D warnings, tests incl. tests/golden.json, needs, zizmor, cargo-deny); the required check on main."
