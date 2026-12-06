@@ -7,6 +7,8 @@ All notable changes to svgward. The format follows Keep a Changelog; versions fo
 
 ### Added
 
+- `svgward --version` names the commit it was built from, as `svgward 0.2.0 (<sha>)`, or `(unknown)` outside a git
+  checkout. The `--json` outputs and `agent-help` are unchanged.
 - `svgward fix --dry-run`: reports what `fix` would remove or refuse and writes nothing (not with `--optimize`). The
   `fix --json` summary gains `"dry_run": bool` (a new key, `schema_version` stays 1); `agent-help` and the skill
   name the flag.

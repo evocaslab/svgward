@@ -143,6 +143,16 @@ fn fix_dry_run_reports_and_writes_nothing() {
 }
 
 #[test]
+fn version_carries_the_build_stamp() {
+    let (code, stdout, _) = run(&["--version"]);
+    assert_eq!(code, 0);
+    let prefix = format!("svgward {} (", env!("CARGO_PKG_VERSION"));
+    let sha = stdout.trim_end().strip_prefix(&prefix).and_then(|rest| rest.strip_suffix(')'));
+    let sha = sha.unwrap_or_else(|| panic!("no stamp: {stdout}"));
+    assert!(sha == "unknown" || (sha.len() >= 12 && sha.bytes().all(|b| b.is_ascii_hexdigit())), "{sha}");
+}
+
+#[test]
 fn agent_help_names_the_contract() {
     let (code, stdout, _) = run(&["agent-help"]);
     assert_eq!(code, 0);

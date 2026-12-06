@@ -12,6 +12,8 @@ use svgward::{Refused, inspect, list_repr, sanitize, str_repr};
 
 /// Of every --json output; bumped only when a key is removed, renamed or retyped.
 const SCHEMA_VERSION: u32 = 1;
+/// `--version`: the Cargo version and the commit `build.rs` found.
+const VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), " (", env!("GIT_SHA"), ")");
 const JSON_HELP: &str = "Print one JSON object (schema_version, command, files, summary) instead of text lines.";
 
 const AGENT_HELP: &str = r#"svgward agent-help: the contract for AI agents and scripts (schema_version 1)
@@ -56,7 +58,7 @@ Rules for agents
 /// size over 16384 px, nesting over 512 levels or a file that does not parse is refused: `fix` leaves it unchanged
 /// and exits 1. Policy: docs/policy.md. Serving headers are the other half of the rule, not this tool's job.
 #[derive(Debug, Parser)]
-#[command(name = "svgward", version, arg_required_else_help = true)]
+#[command(name = "svgward", version = VERSION, arg_required_else_help = true)]
 struct Cli {
     #[command(subcommand)]
     command: Cmd,
