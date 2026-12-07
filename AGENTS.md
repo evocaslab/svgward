@@ -25,6 +25,13 @@ registry names yourself; those are the maintainer's decisions.
 - Development flow: this repo follows [HQ dev-flow](https://github.com/evocaslab/hq/blob/main/practices/dev-flow.md)
   (kind: CLI tool; tiers T0 to T4, landing through the pull request gate, release build on a `v*` tag); its path is the
   Atlas model `docs/architecture/dev-flow/`.
+- T0 commit: the prek commit hooks. T1 push: `just q-check`, advisory. T2 landing: a pull request with the required
+  check `gate`. T3 after merge: `ci.yml` on `main`. T4 nightly: none. A red T3 or T4 blocks a deploy and a release
+  tag, never a landing.
+- A refusal at commit or landing is fixed at its cause on the branch, then run again. Never `--no-verify` or `SKIP=`,
+  never a hand-written push to main; a weakened gate needs a `Gate-change:` line.
+- WIP is committed and pushed to the work branch too. An unlanded or WIP branch merges `origin/main` first, then
+  continues, and lands only by the dev flow.
 
 ## Recipes
 
