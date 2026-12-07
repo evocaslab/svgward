@@ -1,6 +1,6 @@
 id: rel
 kind: component
 name: "Release build"
-tags: [tier]
+tags: [tier, final]
 lane: Release
 description: "Tag v*: release.yml builds the binaries as workflow artifacts; no publish step (the maintainer publishes)."
