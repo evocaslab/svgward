@@ -54,7 +54,10 @@ just q-check   # the gate: cargo fmt and clippy, the tests, needs.yaml, zizmor, 
 just q-golden  # rewrite tests/golden.json's results after a rule change; the diff is the behaviour change
 just q-fuzz    # long property run of the sanitiser (10 million cases, about 10 minutes); a failure is saved and replayed
 just q-bulwark # security scan (bulwark public profile); results in docs/security.md
+just release 0.3.0       # on a clean main: the gate, then tag v0.3.0 (add `push` to push it); publishes nothing
 ```
+
+A scheduled `nightly` workflow runs the same gate on `main` once a day.
 
 CI runs the same gate on every pull request:
 [![ci](https://github.com/evocaslab/svgward/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/evocaslab/svgward/actions/workflows/ci.yml).
@@ -73,7 +76,7 @@ What this repo needs, by context, is declared in [needs.yaml](needs.yaml) (HQ co
 | `git` (tool) | develop, ci, release | required | version control and worktrees |
 | `cargo` (tool) | develop, test, ci, release | required | builds and tests svgward (`just q-lint`, `just q-test`); rustup installs the pinned toolchain |
 | `cargo-deny` (tool) | develop, ci | required | licence, advisory, ban (no network crates) and source check of the dependencies (`just q-deny`) |
-| `just` (tool) | develop, ci | required | the gate is `just q-check` |
+| `just` (tool) | develop, ci, release | required | the gate is `just q-check`; a release is `just release` |
 | `uv` (tool) | develop, ci | required | runs scripts/needs.py and zizmor (`just q-needs`, `just q-actions`) |
 | `python` (tool) | develop, ci | required | the interpreter uv installs for the gate's helper scripts |
 | `svgo` (tool) | run | optional | `svgward fix --optimize` runs it (or the `--svgo` command) |
