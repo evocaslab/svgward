@@ -1,6 +1,6 @@
 id: t4
 kind: component
-name: "T4 dependency bots"
+name: "T4 nightly"
 tags: [tier]
 lane: Nightly
-description: "Dependabot bumps and cargo-deny advisories; findings become backlog items."
+description: ".github/workflows/nightly.yml, daily on main (GitHub-hosted): `just q-check`, with cargo-deny against current advisories. Dependabot bumps arrive as pull requests; findings become backlog items."

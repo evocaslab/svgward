@@ -26,8 +26,10 @@ registry names yourself; those are the maintainer's decisions.
   (kind: CLI tool; tiers T0 to T4, landing through the pull request gate, release build on a `v*` tag); its path is the
   Atlas model `docs/architecture/dev-flow/`.
 - T0 commit: the prek commit hooks. T1 push: `just q-check`, advisory. T2 landing: a pull request with the required
-  check `gate`. T3 after merge: `ci.yml` on `main`. T4 nightly: none. A red T3 or T4 blocks a deploy and a release
-  tag, never a landing.
+  check `gate`. T3 after merge: `ci.yml` on `main`. T4 nightly: `nightly.yml` (`just q-check` on `main`). A red T3 or
+  T4 blocks a deploy and a release tag, never a landing.
+- Release: `just release <X.Y.Z> [push]` from a green `main` runs the gate, then tags; never tag by hand. It publishes
+  nothing.
 - A refusal at commit or landing is fixed at its cause on the branch, then run again. Never `--no-verify` or `SKIP=`,
   never a hand-written push to main; a weakened gate needs a `Gate-change:` line.
 - WIP is committed and pushed to the work branch too. An unlanded or WIP branch merges `origin/main` first, then
@@ -38,6 +40,7 @@ registry names yourself; those are the maintainer's decisions.
 | Prefix | Meaning |
 | --- | --- |
 | `q-` | quality: `q-fmt`, `q-lint` (fmt check, clippy), `q-test`, `q-golden` (rewrite tests/golden.json), `q-fuzz` (long property run), `q-needs` (needs.yaml), `q-actions` (zizmor), `q-deny` (cargo-deny), `q-check` (the gate) |
+| `release` | `release <X.Y.Z> [push]`: the gate, then the annotated tag (`scripts/release.sh`) |
 
 The root `justfile` imports `just/*.just`.
 

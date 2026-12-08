@@ -3,4 +3,4 @@ kind: component
 name: "Release build"
 tags: [tier, final]
 lane: Release
-description: "Tag v*: release.yml builds the binaries as workflow artifacts; no publish step (the maintainer publishes)."
+description: "`just release X.Y.Z` runs `just q-check`, checks a clean main equal to origin, the version and the changelog section, then makes the vX.Y.Z tag. Tag v*: release.yml builds the binaries as workflow artifacts; no publish step (the maintainer publishes)."
