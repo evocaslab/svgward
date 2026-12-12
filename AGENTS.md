@@ -43,3 +43,11 @@ registry names yourself; those are the maintainer's decisions.
 | `release` | `release <X.Y.Z> [push]`: the gate, then the annotated tag (`scripts/release.sh`) |
 
 The root `justfile` imports `just/*.just`.
+
+## Tasks live in HQ
+
+This repo keeps no `docs/backlog/B-*.md` files: its tasks live in HQ's backlog (`backlog_repo.source = hub`,
+exported at `975d8552a072596ece3aa9112c21a35776338c2a`). Pick, claim, note, file and close them with the `hq` MCP (`backlog_next`,
+`backlog_file`, `backlog_done`) or `hq backlog`; the `no-backlog-files` hook refuses an item file. The old
+text of an item: `git show 975d8552a072596ece3aa9112c21a35776338c2a:docs/backlog/<id>.md`. Practice:
+[tasks-in-hq](https://github.com/evocaslab/hq/blob/main/practices/tasks-in-hq.md).
