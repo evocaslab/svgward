@@ -33,11 +33,11 @@ q-fuzz cases="10000000":
 q-bulwark:
     bulwark scan static . --rules "${BULWARK_RULES:?set BULWARK_RULES to the bulwark rules directory}" --preset public --format result
 
-# needs.yaml is valid and the README needs table is current (scripts/needs.py, vendored from HQ).
+# needs.yaml is valid and the README needs table is current (evocaslab-needs==0.1.2).
 [group('quality')]
 q-needs:
-    uv run --script scripts/needs.py lint
-    uv run --script scripts/needs.py render --check
+    uvx --from evocaslab-needs==0.1.2 needs lint
+    uvx --from evocaslab-needs==0.1.2 needs render --check
 
 # Audit the GitHub workflows and dependabot.yml with zizmor (pinned; offline audits unless GH_TOKEN is set).
 [group('quality')]

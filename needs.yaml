@@ -14,7 +14,7 @@ needs:
   - {kind: tool, name: just, min: "1.40", contexts: [develop, ci, release], level: required,
      why: "the gate is `just q-check`; a release is `just release`", check: command}
   - {kind: tool, name: uv, contexts: [develop, ci], level: required,
-     why: "runs scripts/needs.py and zizmor (`just q-needs`, `just q-actions`)", check: command,
+     why: "runs the needs app and zizmor (`just q-needs`, `just q-actions`)", check: command,
      fix: "curl -LsSf https://astral.sh/uv/install.sh | sh"}  # bulwark:ignore agent-pipe-to-shell install hint text, never run by a script
   - {kind: tool, name: python, pinned_by: .python-version, contexts: [develop, ci], level: required,
      why: "the interpreter uv installs for the gate's helper scripts", check: command}
