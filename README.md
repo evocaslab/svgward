@@ -68,7 +68,7 @@ Agent rules: [AGENTS.md](AGENTS.md). Brand: [BRAND.md](BRAND.md).
 ## Needs
 
 What this repo needs, by context, is declared in [needs.yaml](needs.yaml) (HQ convention `needs-by-context`).
-`uv run --script scripts/needs.py check --context develop` checks a machine; the table below is generated.
+`uvx --from evocaslab-needs==0.1.2 needs check --context develop` checks a machine; the table below is generated.
 
 <!-- needs:begin -->
 | Need | Contexts | Level | Why |
@@ -77,7 +77,7 @@ What this repo needs, by context, is declared in [needs.yaml](needs.yaml) (HQ co
 | `cargo` (tool) | develop, test, ci, release | required | builds and tests svgward (`just q-lint`, `just q-test`); rustup installs the pinned toolchain |
 | `cargo-deny` (tool) | develop, ci | required | licence, advisory, ban (no network crates) and source check of the dependencies (`just q-deny`) |
 | `just` (tool) | develop, ci, release | required | the gate is `just q-check`; a release is `just release` |
-| `uv` (tool) | develop, ci | required | runs scripts/needs.py and zizmor (`just q-needs`, `just q-actions`) |
+| `uv` (tool) | develop, ci | required | runs the needs app and zizmor (`just q-needs`, `just q-actions`) |
 | `python` (tool) | develop, ci | required | the interpreter uv installs for the gate's helper scripts |
 | `svgo` (tool) | run | optional | `svgward fix --optimize` runs it (or the `--svgo` command) |
 | `gh` (tool) | develop | optional | issues and pull requests |
