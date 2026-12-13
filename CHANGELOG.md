@@ -35,6 +35,7 @@ All notable changes to svgward. The format follows Keep a Changelog; versions fo
 
 ### Fixed
 
+- Stricter checks of style sheets, CSS values and processing instructions.
 - Nesting deeper than 512 elements is refused instead of crashing; a size of `.` counts as 0 px instead of
   crashing; a file that cannot be written, or an svgo command that cannot start, is a refusal instead of a crash.
 

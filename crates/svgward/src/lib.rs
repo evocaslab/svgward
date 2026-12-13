@@ -10,6 +10,7 @@
 //! The behaviour spec is `tests/golden.json`: findings, statuses and output for every corpus entry
 //! (`crates/svgward/tests/golden.rs`). The crate makes no network call.
 
+mod css;
 mod pyrepr;
 mod rules;
 mod tree;
@@ -115,6 +116,15 @@ fn expanded(root: &Element) -> usize {
     size(top, &flat, &ids, &mut HashSet::new(), &mut HashMap::new())
 }
 
+/// Why a `<style>` element is unsafe. Its sheet is all its own text, so it may hold no element: removing one later
+/// would also remove the text after it and change the sheet that was checked.
+fn style_problem(style: &Element) -> Option<String> {
+    if style.children.iter().any(|c| matches!(c, Node::Element(_))) {
+        return Some("has a child element".to_owned());
+    }
+    rules::css_problem(&style.own_text())
+}
+
 fn walk(parent: &mut Element, findings: &mut Vec<String>) {
     let mut i = 0;
     while i < parent.children.len() {
@@ -125,7 +135,7 @@ fn walk(parent: &mut Element, findings: &mut Vec<String>) {
         let local = child.local.clone();
         let mut problem = rules::element_problem(&child.ns, &local);
         if problem.is_none() && local == "style" {
-            problem = rules::css_problem(child.text()).map(|p| format!("<style> {p}"));
+            problem = style_problem(child).map(|p| format!("<style> {p}"));
         }
         if problem.is_none() && (local == "animate" || local == "set") {
             let name = child.get("attributeName").unwrap_or_default();

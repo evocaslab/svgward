@@ -71,6 +71,150 @@
       }
     },
     {
+      "name": "attack:css-after-comment-node",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\"><style><!-- -->@import \"https://evil.example/x.css\";</style></svg>",
+      "check": {
+        "status": "findings",
+        "findings": [
+          "<style> @import"
+        ]
+      },
+      "fix": {
+        "status": "fixed",
+        "removed": [
+          "<style> @import"
+        ],
+        "output": "<svg xmlns=\"http://www.w3.org/2000/svg\" />",
+        "error": null
+      }
+    },
+    {
+      "name": "attack:css-comment-marks-in-strings",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" style=\"background-image: url(&quot;#/*&quot;), url(&quot;https://evil.example/leak.png&quot;), url(&quot;*/#a&quot;)\"/>",
+      "check": {
+        "status": "findings",
+        "findings": [
+          "<svg> style url(https://evil.example/leak.png)"
+        ]
+      },
+      "fix": {
+        "status": "fixed",
+        "removed": [
+          "<svg> style url(https://evil.example/leak.png)"
+        ],
+        "output": "<svg xmlns=\"http://www.w3.org/2000/svg\" />",
+        "error": null
+      }
+    },
+    {
+      "name": "attack:css-image-set-string",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" style=\"background-image: image-set(&quot;https://evil.example/leak.png&quot; 1x)\"/>",
+      "check": {
+        "status": "findings",
+        "findings": [
+          "<svg> style image-set(https://evil.example/leak.png)"
+        ]
+      },
+      "fix": {
+        "status": "fixed",
+        "removed": [
+          "<svg> style image-set(https://evil.example/leak.png)"
+        ],
+        "output": "<svg xmlns=\"http://www.w3.org/2000/svg\" />",
+        "error": null
+      }
+    },
+    {
+      "name": "attack:css-escape-crlf",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" style=\"background-image: \\75&#13;&#10;rl(&quot;https://evil.example/leak.png&quot;)\"/>",
+      "check": {
+        "status": "findings",
+        "findings": [
+          "<svg> style url(https://evil.example/leak.png)"
+        ]
+      },
+      "fix": {
+        "status": "fixed",
+        "removed": [
+          "<svg> style url(https://evil.example/leak.png)"
+        ],
+        "output": "<svg xmlns=\"http://www.w3.org/2000/svg\" />",
+        "error": null
+      }
+    },
+    {
+      "name": "attack:css-image-set-substitution",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\"><style>a { --u: \"https://evil.example/a.png\"; b: image-set(var(--u) 1x) }</style></svg>",
+      "check": {
+        "status": "findings",
+        "findings": [
+          "<style> var() in image-set()"
+        ]
+      },
+      "fix": {
+        "status": "fixed",
+        "removed": [
+          "<style> var() in image-set()"
+        ],
+        "output": "<svg xmlns=\"http://www.w3.org/2000/svg\" />",
+        "error": null
+      }
+    },
+    {
+      "name": "attack:css-escape-in-presentation-attribute",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width='9' height='9' fill='\\75rl(https://evil.example/g.svg#g)'/></svg>",
+      "check": {
+        "status": "findings",
+        "findings": [
+          "<rect> fill url(https://evil.example/g.svg#g)"
+        ]
+      },
+      "fix": {
+        "status": "fixed",
+        "removed": [
+          "<rect> fill url(https://evil.example/g.svg#g)"
+        ],
+        "output": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"9\" height=\"9\" /></svg>",
+        "error": null
+      }
+    },
+    {
+      "name": "attack:style-with-child",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\"><style><g/>@import \"https://evil.example/x.css\";</style></svg>",
+      "check": {
+        "status": "findings",
+        "findings": [
+          "<style> has a child element"
+        ]
+      },
+      "fix": {
+        "status": "fixed",
+        "removed": [
+          "<style> has a child element"
+        ],
+        "output": "<svg xmlns=\"http://www.w3.org/2000/svg\" />",
+        "error": null
+      }
+    },
+    {
+      "name": "attack:xml-stylesheet-with-gt",
+      "input": "<?xml-stylesheet title='>' href='https://evil.example/s.css'?><svg xmlns=\"http://www.w3.org/2000/svg\"><rect width='9' height='9'/></svg>",
+      "check": {
+        "status": "findings",
+        "findings": [
+          "processing instruction <?xml-stylesheet title='>' href='https://evil.example/s.css'"
+        ]
+      },
+      "fix": {
+        "status": "fixed",
+        "removed": [
+          "processing instruction <?xml-stylesheet title='>' href='https://evil.example/s.css'"
+        ],
+        "output": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"9\" height=\"9\" /></svg>",
+        "error": null
+      }
+    },
+    {
       "name": "attack:data-html-href",
       "input": "<svg xmlns=\"http://www.w3.org/2000/svg\"><a href='data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg=='><rect width='10' height='10'/></a></svg>",
       "check": {

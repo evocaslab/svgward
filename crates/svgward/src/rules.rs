@@ -9,6 +9,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
+use crate::css;
 use crate::pyrepr::str_repr;
 
 /// The SVG namespace.
@@ -76,7 +77,6 @@ struct Patterns {
     safe_data: Regex,
     url_fn: Regex,
     css_escape: Regex,
-    css_comment: Regex,
     css_bad: Regex,
     entity: Regex,
     doctype: Regex,
@@ -94,11 +94,11 @@ static PATTERNS: LazyLock<Patterns> = LazyLock::new(|| Patterns {
     safe_data: re(r"(?i)\A(?:data:image/(png|jpeg|gif|webp);base64,[a-z0-9+/=\s]*)\z"),
     url_fn: re(r#"(?is)url\(\s*(?:'(.*?)'\s*\)|"(.*?)"\s*\)|(.*?)\s*\))"#),
     css_escape: re(r"(?s)\\([0-9a-fA-F]{1,6})\s?|\\(.)"),
-    css_comment: re(r"(?s)/\*.*?\*/"),
     css_bad: re(r"(?i)@import|@font-face|expression\s*\(|javascript:|-moz-binding|behavior\s*:"),
     entity: re(r"(?i)<!ENTITY"),
     doctype: re(r"(?i)<!DOCTYPE"),
-    pi: re(r"(?i)<\?[^>]*\?>"),
+    // An instruction ends at the first `?>`; a lone `>` is part of it.
+    pi: re(r"(?is)<\?.*?\?>"),
     pi_xml: re(r"(?i)\Axml\s"),
     number: re(r"\A\s*([0-9.]+)\s*(px)?\s*\z"),
 });
@@ -118,13 +118,13 @@ pub fn has_doctype(text: &str) -> bool {
     PATTERNS.doctype.is_match(text)
 }
 
-/// Every processing instruction except the XML declaration, as Python's `<\?(?!xml\s)[^>]*\?>` found them.
+/// Every processing instruction except the XML declaration.
 pub fn processing_instructions(text: &str) -> Vec<&str> {
     let mut found = Vec::new();
     let mut pos = 0;
     while let Some(m) = PATTERNS.pi.find_at(text, pos) {
         if PATTERNS.pi_xml.is_match(&text[m.start() + 2..]) {
-            pos = m.start() + 1; // the lookahead failed here: Python tries the next position
+            pos = m.start() + 1; // the declaration: try the next position
         } else {
             found.push(m.as_str());
             pos = m.end();
@@ -151,15 +151,16 @@ fn compact(value: &str) -> String {
     value.chars().filter(|&c| c > ' ').collect::<String>().to_lowercase()
 }
 
-fn local_ref(value: &str) -> bool {
+/// The URL points inside the file.
+pub fn local_ref(value: &str) -> bool {
     compact(value).starts_with('#')
 }
 
-fn css_decode(text: &str) -> String {
-    let text = PATTERNS.css_comment.replace_all(text, "");
+/// The text with escapes replaced, for the patterns.
+fn unescape(text: &str) -> String {
     PATTERNS
         .css_escape
-        .replace_all(&text, |c: &regex::Captures<'_>| {
+        .replace_all(text, |c: &regex::Captures<'_>| {
             c.get(1).map_or_else(
                 || c.get(2).map_or_else(String::new, |m| m.as_str().to_owned()),
                 |hex| {
@@ -183,13 +184,17 @@ fn url_args(text: &str) -> impl Iterator<Item = &str> {
 }
 
 /// Why this CSS is unsafe (an `@import`, a remote `url()`, a font, script), or None.
+///
+/// Two readings, either one is enough: the patterns over the decoded text (which also see inside strings) and the
+/// tokens of [`css::scan`].
 pub fn css_problem(text: &str) -> Option<String> {
-    let css = css_decode(text);
-    if let Some(bad) = PATTERNS.css_bad.find(&css) {
+    let scan = css::scan(text);
+    let decoded = unescape(&scan.uncommented);
+    if let Some(bad) = PATTERNS.css_bad.find(&decoded) {
         return Some(bad.as_str().trim().to_lowercase());
     }
-    let remote = url_args(&css).find(|arg| !local_ref(arg));
-    remote.map(|arg| format!("url({})", head(arg, 60)))
+    let remote = url_args(&decoded).find(|arg| !local_ref(arg));
+    remote.map(|arg| format!("url({})", head(arg, 60))).or(scan.fetch)
 }
 
 /// Why this href is not allowed on this element, or None.
@@ -240,8 +245,19 @@ pub fn attr_problem(tag: &str, ns: &str, local: &str, value: &str) -> Option<Str
     if local == "attributeName" && (animated == "href" || animated == "style" || animated.starts_with("on")) {
         return Some(format!("animates {value}"));
     }
-    let remote = url_args(value).find(|arg| !local_ref(arg));
-    remote.map(|arg| format!("{local} url({})", head(arg, 60)))
+    // A browser reads presentation and animation values as CSS, so escapes and image functions work there too.
+    let remote = url_args(value).find(|arg| !local_ref(arg)).map(|arg| format!("url({})", head(arg, 60)));
+    remote.or_else(|| value_fetch(local, value)).map(|p| format!("{local} {p}"))
+}
+
+/// What an attribute value could load when read as CSS. The animation list `values` is split at `;` first, so a quote
+/// or a comment mark in one item does not hide the next.
+fn value_fetch(local: &str, value: &str) -> Option<String> {
+    let whole = css::scan(value).fetch;
+    if local != "values" {
+        return whole;
+    }
+    whole.or_else(|| value.split(';').find_map(|item| css::scan(item).fetch))
 }
 
 /// The finding for an element that is not allowed, or None when it is: `element <x> (ns)` or `metadata <x> (ns)`.
