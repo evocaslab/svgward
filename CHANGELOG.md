@@ -5,6 +5,13 @@ All notable changes to svgward. The format follows Keep a Changelog; versions fo
 
 ## Unreleased
 
+## 0.2.1 - 2026-12-14
+
+### Security
+
+- Version 0.2.0 and earlier let some CSS and processing instructions that load an external resource pass `check`, and
+  `fix` kept the CSS. Upgrade; details are in the repository's security advisories.
+
 ### Added
 
 - `svgward --version` names the commit it was built from, as `svgward 0.2.0 (<sha>)`, or `(unknown)` outside a git
