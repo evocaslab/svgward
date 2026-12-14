@@ -1,6 +1,6 @@
 [package]
 name = "svgward"
-version = "0.2.0"
+version = "0.2.1"
 description = "Check or sanitise SVG files by an allowlist: no scripts, handlers, external fetches or entities."
 edition.workspace = true
 rust-version.workspace = true

@@ -36,6 +36,7 @@ fix:   sanitize() drops every finding, serialises, re-inspects; --optimize runs 
   unparsable); `fix` leaves the file untouched.
 - `rules.rs`: the allowlist tables (elements, attributes, URL schemes) and the href, CSS and size rules. A name not
   listed is a finding.
+- `css.rs`: CSS read as tokens (comments, strings, escapes, `url()` and functions), for the CSS rules.
 - `tree.rs`: parsing with `roxmltree` into an owned tree and writing it back in the first version's (ElementTree)
   form, so fixed files did not change in the switch.
 - `main.rs`: the command line, text and `--json` output (`SCHEMA_VERSION`), `agent-help`; `pyrepr.rs`: the quoting

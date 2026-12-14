@@ -55,12 +55,15 @@ impl Element {
         self.attrs.iter().find(|a| a.ns == ns && a.local == local).map(|a| a.value.as_str())
     }
 
-    /// The text before the first child element or comment (`ElementTree`'s `.text`).
-    pub fn text(&self) -> &str {
-        match self.children.first() {
-            Some(Node::Text(t)) => t,
-            _ => "",
-        }
+    /// Every text child joined, as a browser reads the sheet of a `<style>`: comments do not split it.
+    pub fn own_text(&self) -> String {
+        self.children
+            .iter()
+            .filter_map(|child| match child {
+                Node::Text(t) => Some(t.as_str()),
+                Node::Element(_) | Node::Comment(_) => None,
+            })
+            .collect()
     }
 
     /// Remove the child element at `index` and the text right after it (its tail).
