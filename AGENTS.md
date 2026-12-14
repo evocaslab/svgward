@@ -25,7 +25,7 @@ registry names yourself; those are the maintainer's decisions.
 - Development flow: this repo follows [HQ dev-flow](https://github.com/evocaslab/hq/blob/main/practices/dev-flow.md)
   (kind: CLI tool; tiers T0 to T4, landing through the pull request gate, release build on a `v*` tag); its path is the
   Atlas model `docs/architecture/dev-flow/`.
-- T0 commit: the prek commit hooks. T1 push: `just q-check`, advisory. T2 landing: a pull request with the required
+- T0 commit: the `prek` commit hooks. T1 push: `just q-check`, advisory. T2 landing: a pull request with the required
   check `gate`. T3 after merge: `ci.yml` on `main`. T4 nightly: `nightly.yml` (`just q-check` on `main`). A red T3 or
   T4 blocks a deploy and a release tag, never a landing.
 - Release: `just release <X.Y.Z> [push]` from a green `main` runs the gate, then tags; never tag by hand. It publishes
