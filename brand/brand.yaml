@@ -20,6 +20,9 @@ mission:
 vision:
   uk: Кожен SVG, який приймає продукт, проходить одну перевірку, що пояснює кожну знахідку.
   en: Every SVG a product accepts passes one check that explains each finding.
+values:
+  uk: Список дозволеного, а не заборонного. Кожна знахідка пояснена. Жодної мережі. Нічого не публікуємо без рішення власника.
+  en: Allowlist, never denylist. Every finding explained. No network. Nothing published without the owner's decision.
 
 # One saturated primary and a contrast-tested pair in light and dark (colours are remapped by value).
 roles:

@@ -13,6 +13,25 @@ svgward checks or sanitises SVG files by an allowlist, for anyone who serves SVG
 
 svgward is the SVG checker and sanitiser of EvoCASLab. The package is `evocaslab-svgward`, the command is `svgward`.
 
+## Features
+
+- Allowlist check: an unlisted element, attribute or namespace is a finding (scripts, event handlers, external
+  fetches, entities, editor metadata).
+- `fix` removes what is outside the allowlist and refuses a file that cannot be made safe; `--dry-run` shows what
+  would go.
+- Optional `--optimize` runs svgo and checks the result again.
+- `--json` output with a versioned `schema_version`, and `svgward agent-help` for coding agents.
+- No network code at all; one static binary for Linux, macOS and Windows.
+
+## Roadmap
+
+Planned, not promised; the maintainer decides order and dates.
+
+- Publishing under the `evocaslab-svgward` package name on the registries (a maintainer decision; nothing is
+  published yet).
+- More allowlist coverage as new SVG tricks are found; each rule starts as a case in `tests/golden.json`.
+- Open tasks live in HQ's backlog, and shipped changes in the [changelog](CHANGELOG.md).
+
 ## Use
 
 ```bash

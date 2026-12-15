@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tag a release. Run it as `just release <version> [push]`, which runs the gate (`just q-check`) first.
 # Usage: scripts/release.sh <version> [push]
-#   <version>  e.g. 0.3.0, no "v"; must equal the version in crates/svgward/Cargo.toml
+#   <version>  e.g. 0.3.0, no "v"; must equal the version in Cargo.toml ([workspace.package])
 #   push       also push the tag to origin, which starts the build-only release workflow
 # Refuses unless: on main, clean tree, HEAD equals origin/main, the tag is free and CHANGELOG.md has a
 # "## <version> - <date>" section. It publishes nothing (AGENTS.md).
@@ -32,8 +32,8 @@ remote="$(git rev-parse origin/main)"
 if git rev-parse --quiet --verify "refs/tags/${tag}" >/dev/null; then
     die "tag ${tag} exists"
 fi
-grep -q "^version = \"${version//./\\.}\"\$" crates/svgward/Cargo.toml ||
-    die "crates/svgward/Cargo.toml does not have version ${version}"
+grep -q "^version = \"${version//./\\.}\"\$" Cargo.toml ||
+    die "Cargo.toml ([workspace.package]) does not have version ${version}"
 grep -q "^## ${version//./\\.} - " CHANGELOG.md || die "CHANGELOG.md has no '## ${version} - <date>' section"
 
 git tag -a "${tag}" -m "Release ${tag}"
