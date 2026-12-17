@@ -15,17 +15,17 @@ needs:
      why: "the gate is `just q-check`; a release is `just release`", check: command}
   - {kind: tool, name: uv, contexts: [develop, ci], level: required,
      why: "runs the needs app and zizmor (`just q-needs`, `just q-actions`)", check: command,
-     fix: "curl -LsSf https://astral.sh/uv/install.sh | sh"}  # bulwark:ignore agent-pipe-to-shell install hint text, never run by a script
+     fix: "curl -LsSf https://astral.sh/uv/install.sh | sh"}  # omma:ignore agent-pipe-to-shell install hint text, never run by a script
   - {kind: tool, name: python, pinned_by: .python-version, contexts: [develop, ci], level: required,
      why: "the interpreter uv installs for the gate's helper scripts", check: command}
   - {kind: tool, name: svgo, contexts: [run], level: optional, fallback: "skip `fix --optimize`",
      why: "`svgward fix --optimize` runs it (or the `--svgo` command)", check: command, fix: "npm install -g svgo"}
   - {kind: tool, name: gh, contexts: [develop], level: optional, fallback: "use the GitHub web UI",
      why: "issues and pull requests", check: command, fix: "install GitHub CLI, then: gh auth login"}
-  - {kind: tool, name: bulwark, contexts: [develop], level: optional, fallback: "skip `just q-bulwark`; CI does not run it",
-     why: "public-profile security scan (`just q-bulwark`)", check: command}
-  - {kind: env, names: [BULWARK_RULES], contexts: [develop], level: optional, fallback: "skip `just q-bulwark`",
-     why: "the bulwark rules directory for `just q-bulwark`", check: env}
+  - {kind: tool, name: ommascan, contexts: [develop], level: optional, fallback: "skip `just q-ommascan`; CI does not run it",
+     why: "public-profile security scan (`just q-ommascan`)", check: command}
+  - {kind: env, names: [OMMASCAN_RULES], contexts: [develop], level: optional, fallback: "skip `just q-ommascan`",
+     why: "the ommascan rules directory for `just q-ommascan`", check: env}
   - {kind: network, hosts: [crates.io, static.crates.io, index.crates.io], contexts: [develop, ci, release],
      level: required, why: "cargo fetches the Rust dependencies", check: none}
   - {kind: network, hosts: [pypi.org, files.pythonhosted.org], contexts: [develop, ci], level: required,

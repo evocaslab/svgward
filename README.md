@@ -72,7 +72,7 @@ upgrade svgward itself: the user does.
 just q-check   # the gate: cargo fmt and clippy, the tests, needs.yaml, zizmor, cargo-deny
 just q-golden  # rewrite tests/golden.json's results after a rule change; the diff is the behaviour change
 just q-fuzz    # long property run of the sanitiser (10 million cases, about 10 minutes); a failure is saved and replayed
-just q-bulwark # security scan (bulwark public profile); results in docs/security.md
+just q-ommascan # security scan (ommascan public profile); results in docs/security.md
 just release 0.3.0       # on a clean main: the gate, then tag v0.3.0 (add `push` to push it); publishes nothing
 ```
 
@@ -100,8 +100,8 @@ What this repo needs, by context, is declared in [needs.yaml](needs.yaml) (HQ co
 | `python` (tool) | develop, ci | required | the interpreter uv installs for the gate's helper scripts |
 | `svgo` (tool) | run | optional | `svgward fix --optimize` runs it (or the `--svgo` command) |
 | `gh` (tool) | develop | optional | issues and pull requests |
-| `bulwark` (tool) | develop | optional | public-profile security scan (`just q-bulwark`) |
-| `BULWARK_RULES` (env) | develop | optional | the bulwark rules directory for `just q-bulwark` |
+| `ommascan` (tool) | develop | optional | public-profile security scan (`just q-ommascan`) |
+| `OMMASCAN_RULES` (env) | develop | optional | the ommascan rules directory for `just q-ommascan` |
 | `crates.io,static.crates.io,index.crates.io` (network) | develop, ci, release | required | cargo fetches the Rust dependencies |
 | `pypi.org,files.pythonhosted.org` (network) | develop, ci | required | uv fetches zizmor and the helper scripts' dependencies |
 <!-- needs:end -->
