@@ -1187,6 +1187,52 @@
         "output": "<svg xmlns=\"http://www.w3.org/2000/svg\" xml:space=\"preserve\" xml:lang=\"uk\" lang=\"uk\"><text>t</text></svg>",
         "error": null
       }
+    },
+    {
+      "name": "attack:declared-encoding",
+      "input": "<?xml version=\"1.0\" encoding=\"GBK\"?><svg xmlns=\"http://www.w3.org/2000/svg\"><![CDATA[中]]><!-- ]]><script>alert(1)</script><![CDATA[ --><![CDATA[]]></svg>",
+      "check": {
+        "status": "refused",
+        "findings": [
+          "refused: declared encoding is not UTF-8 (GBK)"
+        ]
+      },
+      "fix": {
+        "status": "refused",
+        "removed": [],
+        "output": null,
+        "error": "declared encoding is not UTF-8 (GBK)"
+      }
+    },
+    {
+      "name": "input:declared-ascii",
+      "input": "<?xml version='1.0' encoding = 'US-ASCII'?><svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+      "check": {
+        "status": "clean",
+        "findings": []
+      },
+      "fix": {
+        "status": "clean",
+        "removed": [],
+        "output": "<svg xmlns=\"http://www.w3.org/2000/svg\" />",
+        "error": null
+      }
+    },
+    {
+      "name": "input:declared-latin1",
+      "input": "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+      "check": {
+        "status": "refused",
+        "findings": [
+          "refused: declared encoding is not UTF-8 (ISO-8859-1)"
+        ]
+      },
+      "fix": {
+        "status": "refused",
+        "removed": [],
+        "output": null,
+        "error": "declared encoding is not UTF-8 (ISO-8859-1)"
+      }
     }
   ]
 }

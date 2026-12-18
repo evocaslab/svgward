@@ -162,7 +162,30 @@ fn check_attrs(e: &mut Element, findings: &mut Vec<String>) {
     });
 }
 
+/// The checks read UTF-8, but a browser decodes by the XML declaration, so any other declared encoding is refused:
+/// the two readings could differ.
+fn declared_encoding(text: &str) -> Result<(), Refused> {
+    let body = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let Some(rest) = body.strip_prefix("<?xml").filter(|rest| rest.starts_with(char::is_whitespace)) else {
+        return Ok(());
+    };
+    let declaration = rest.split("?>").next().unwrap_or(rest);
+    let Some((_, after)) = declaration.split_once("encoding") else {
+        return Ok(());
+    };
+    let value = after.trim_start().strip_prefix('=').map_or("", str::trim_start);
+    let name = ['"', '\''].into_iter().find_map(|quote| value.strip_prefix(quote)?.split(quote).next());
+    match name {
+        Some(name) if name.eq_ignore_ascii_case("utf-8") => Ok(()),
+        Some(name) if name.eq_ignore_ascii_case("us-ascii") && text.is_ascii() => Ok(()),
+        _ => {
+            Err(Refused(format!("declared encoding is not UTF-8 ({})", rules::head(name.unwrap_or("unreadable"), 40))))
+        }
+    }
+}
+
 fn inspect_tree(text: &str) -> Result<(Vec<String>, Element), Refused> {
+    declared_encoding(text)?;
     let mut root = parse(text)?;
     let mut findings = Vec::new();
     if rules::has_doctype(text) {
@@ -187,7 +210,7 @@ fn inspect_tree(text: &str) -> Result<(Vec<String>, Element), Refused> {
 /// Every finding in one SVG text, in document order.
 ///
 /// # Errors
-/// [`Refused`] for what dropping parts cannot fix: entities, a `<use>` bomb, an oversize canvas, deep nesting, bad XML.
+/// [`Refused`] for what dropping parts cannot fix: a declared encoding other than UTF-8, entities, a `<use>` bomb, an oversize canvas, deep nesting, bad XML.
 pub fn inspect(text: &str) -> Result<Vec<String>, Refused> {
     inspect_tree(text).map(|(findings, _)| findings)
 }
