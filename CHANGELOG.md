@@ -5,6 +5,11 @@ All notable changes to svgward. The format follows Keep a Changelog; versions fo
 
 ## Unreleased
 
+### Security
+
+- A file whose XML declaration names an encoding other than UTF-8 (or US-ASCII with only ASCII bytes) is now
+  refused: the checks read UTF-8, and a browser decodes by the declaration.
+
 ## 0.2.1 - 2026-12-14
 
 ### Security
