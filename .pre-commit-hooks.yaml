@@ -1,0 +1,8 @@
+# No `additional_dependencies`: the hook is built from the checked-out `rev`, so it needs no published version.
+# prek only: upstream pre-commit runs `cargo install --path .`, which a virtual workspace refuses.
+- id: svgward
+  name: svgward
+  description: Check SVG files against the allowlist (one line per finding; exit 1 on a finding).
+  entry: svgward check
+  language: rust
+  types: [svg]
