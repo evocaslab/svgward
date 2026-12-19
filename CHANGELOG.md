@@ -5,6 +5,10 @@ All notable changes to svgward. The format follows Keep a Changelog; versions fo
 
 ## Unreleased
 
+### Added
+
+- `.pre-commit-hooks.yaml` ships the `svgward` hook (prek), built from the `rev` a repo names.
+
 ### Security
 
 - A file whose XML declaration names an encoding other than UTF-8 (or US-ASCII with only ASCII bytes) is now

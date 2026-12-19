@@ -13,8 +13,8 @@ needs:
      check: command, fix: "cargo install --locked cargo-deny"}
   - {kind: tool, name: just, min: "1.40", contexts: [develop, ci, release], level: required,
      why: "the gate is `just q-check`; a release is `just release`", check: command}
-  - {kind: tool, name: uv, contexts: [develop, ci], level: required,
-     why: "runs the needs app and zizmor (`just q-needs`, `just q-actions`)", check: command,
+  - {kind: tool, name: uv, contexts: [develop, test, ci], level: required,
+     why: "runs the needs app and zizmor (`just q-needs`, `just q-actions`); the hook test runs prek with uvx", check: command,
      fix: "curl -LsSf https://astral.sh/uv/install.sh | sh"}  # omma:ignore agent-pipe-to-shell install hint text, never run by a script
   - {kind: tool, name: python, pinned_by: .python-version, contexts: [develop, ci], level: required,
      why: "the interpreter uv installs for the gate's helper scripts", check: command}
@@ -28,5 +28,5 @@ needs:
      why: "the ommascan rules directory for `just q-ommascan`", check: env}
   - {kind: network, hosts: [crates.io, static.crates.io, index.crates.io], contexts: [develop, ci, release],
      level: required, why: "cargo fetches the Rust dependencies", check: none}
-  - {kind: network, hosts: [pypi.org, files.pythonhosted.org], contexts: [develop, ci], level: required,
-     why: "uv fetches zizmor and the helper scripts' dependencies", check: none}
+  - {kind: network, hosts: [pypi.org, files.pythonhosted.org], contexts: [develop, test, ci], level: required,
+     why: "uv fetches zizmor, prek for the hook test and the helper scripts' dependencies", check: none}
