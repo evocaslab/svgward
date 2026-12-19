@@ -1,15 +1,19 @@
 [package]
-name = "svgward"
+name = "evocaslab-svgward"
 version.workspace = true
 description = "Check or sanitise SVG files by an allowlist: no scripts, handlers, external fetches or entities."
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-# Registry names wait on the family naming rule (evocaslab-svgward); publishing is the maintainer's step (AGENTS.md).
+# The package is prefixed, the library and the command are not; publishing is the maintainer's step (AGENTS.md).
 publish = false
 
-# Explicit binary name (the naming rule wants it written down, not inferred from the package).
+[lib]
+name = "svgward"
+
+# Explicit binary names (the naming rule wants them written down, not inferred from the package).
+# The long form `evocaslab-svgward` is src/bin/evocaslab-svgward.rs.
 [[bin]]
 name = "svgward"
 path = "src/main.rs"

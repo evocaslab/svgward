@@ -13,7 +13,8 @@ use svgward::{Refused, inspect, list_repr, sanitize, str_repr};
 /// Of every --json output; bumped only when a key is removed, renamed or retyped.
 const SCHEMA_VERSION: u32 = 1;
 /// `--version`: the Cargo version and the commit `build.rs` found.
-const VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), " (", env!("GIT_SHA"), ")");
+const VERSION: &str =
+    concat!(env!("CARGO_PKG_VERSION"), " (", env!("GIT_SHA"), ", package ", env!("CARGO_PKG_NAME"), ")");
 const JSON_HELP: &str = "Print one JSON object (schema_version, command, files, summary) instead of text lines.";
 
 const AGENT_HELP: &str = r#"svgward agent-help: the contract for AI agents and scripts (schema_version 1)
@@ -134,7 +135,8 @@ struct FixSummary {
     dry_run: bool,
 }
 
-fn main() -> ExitCode {
+/// The whole command; the long-form binary (`src/bin/`) calls it too.
+pub fn main() -> ExitCode {
     let cli = Cli::parse();
     let mut out = std::io::stdout().lock();
     let result = match cli.command {

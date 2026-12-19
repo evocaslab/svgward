@@ -12,6 +12,8 @@ svgward checks or sanitises SVG files by an allowlist, for anyone who serves SVG
   (nothing is published on a registry yet).
 
 svgward is the SVG checker and sanitiser of EvoCASLab. The package is `evocaslab-svgward`, the command is `svgward`.
+The long form `evocaslab-svgward` is the same command and cannot clash with another tool; scripts, hooks and
+agent skills call it. For the short form where only the long one is on PATH: `alias svgward=evocaslab-svgward`.
 
 ## Features
 
