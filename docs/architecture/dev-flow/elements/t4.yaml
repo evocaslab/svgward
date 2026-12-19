@@ -3,4 +3,4 @@ kind: component
 name: "T4 nightly"
 tags: [tier]
 lane: Nightly
-description: ".github/workflows/nightly.yml, daily on main (GitHub-hosted): `just q-check`, with cargo-deny against current advisories. Dependabot bumps arrive as pull requests; findings become backlog items."
+description: ".github/workflows/nightly.yml, daily on main (GitHub-hosted): `just q-check`, with cargo-deny against current advisories, with the uv and Rust caches.Dependabot bumps arrive as pull requests; findings become backlog items."
