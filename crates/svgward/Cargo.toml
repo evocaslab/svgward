@@ -8,6 +8,9 @@ license.workspace = true
 repository.workspace = true
 # The package is prefixed, the library and the command are not; publishing is the maintainer's step (AGENTS.md).
 publish = false
+readme = "README.md"
+keywords = ["svg", "sanitizer", "security", "lint", "cli"]
+categories = ["command-line-utilities", "text-processing"]
 
 [lib]
 name = "svgward"
