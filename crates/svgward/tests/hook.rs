@@ -1,7 +1,5 @@
 //! `.pre-commit-hooks.yaml`: the hook a repo adds with a repo URL and a rev. `uvx prek try-repo` installs it from
 //! this checkout and runs it on a file with a finding.
-#![expect(clippy::expect_used, reason = "a test fails loudly on a missing file or a broken run")]
-
 use std::process::Command;
 
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
