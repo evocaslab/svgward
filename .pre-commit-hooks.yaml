@@ -3,6 +3,6 @@
 - id: svgward
   name: svgward
   description: Check SVG files against the allowlist (one line per finding; exit 1 on a finding).
-  entry: svgward check
+  entry: evocaslab-svgward check
   language: rust
   types: [svg]

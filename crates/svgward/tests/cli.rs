@@ -147,7 +147,8 @@ fn version_carries_the_build_stamp() {
     let (code, stdout, _) = run(&["--version"]);
     assert_eq!(code, 0);
     let prefix = format!("svgward {} (", env!("CARGO_PKG_VERSION"));
-    let sha = stdout.trim_end().strip_prefix(&prefix).and_then(|rest| rest.strip_suffix(')'));
+    let sha =
+        stdout.trim_end().strip_prefix(&prefix).and_then(|rest| rest.strip_suffix(", package evocaslab-svgward)"));
     let sha = sha.unwrap_or_else(|| panic!("no stamp: {stdout}"));
     assert!(sha == "unknown" || (sha.len() >= 12 && sha.bytes().all(|b| b.is_ascii_hexdigit())), "{sha}");
 }

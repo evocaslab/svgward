@@ -30,7 +30,7 @@ jobs:
         with:
           persist-credentials: false
       # rustup (on the runner image) installs the toolchain rust-toolchain.toml pins on the first cargo call.
-      - run: cargo build --release --locked --package svgward
+      - run: cargo build --release --locked --package evocaslab-svgward
       - name: Archive
         env:
           TARGET: ${{ matrix.target }}
@@ -39,7 +39,7 @@ jobs:
         run: |
           name="svgward-${REF//\//-}-${TARGET}"
           mkdir "$name"
-          cp "target/release/$EXE" README.md CHANGELOG.md LICENSE LICENSE-MIT LICENSE-APACHE TRADEMARKS.md "$name/"
+          cp "target/release/$EXE" "target/release/evocaslab-$EXE" README.md CHANGELOG.md LICENSE LICENSE-MIT LICENSE-APACHE TRADEMARKS.md "$name/"
           "./$name/$EXE" --help > /dev/null
           tar -czf "$name.tar.gz" "$name"
           echo "ARCHIVE=$name" >> "$GITHUB_ENV"

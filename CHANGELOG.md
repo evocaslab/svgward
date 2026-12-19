@@ -9,6 +9,11 @@ All notable changes to svgward. The format follows Keep a Changelog; versions fo
 
 - `.pre-commit-hooks.yaml` ships the `svgward` hook (prek), built from the `rev` a repo names.
 
+### Changed
+
+- The Cargo package is `evocaslab-svgward` (command and library stay `svgward`); the command also ships as
+  `evocaslab-svgward`, and `--version` names the package.
+
 ### Security
 
 - A file whose XML declaration names an encoding other than UTF-8 (or US-ASCII with only ASCII bytes) is now
