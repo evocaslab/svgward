@@ -28,9 +28,11 @@ contract; this skill only says how to use it. A copy for this version is in
 - After you write or edit an SVG, run `svgward check --json FILE...` and read the result: exit 0 clean, 1 a finding or
   a refused file, 2 usage error. Every `--json` output has `schema_version` (now 1); stop and tell the user if it is a
   number you do not know.
-- A finding means: fix your own SVG by hand, or run `svgward fix` on it. `fix` rewrites files in place; on files the
-  user did not ask you to change, run `svgward fix --dry-run --json` first to show what it would remove, then use
+- A finding means: fix your own SVG by hand, or run `svgward fix` on it. `fix` and `theme` rewrite files in place;
+  on files the user did not ask you to change, run `--dry-run --json` first to show what would change, then use
   `--out` or ask.
+- Use `svgward theme --map FROM=TO...` to add a `prefers-color-scheme: dark` `<style>` block (or `--replace` to
+  rewrite attributes directly, for example to `currentColor`); the output is checked and passes `svgward check`.
 - A `refused` file (entities, a `<use>` expansion bomb, an oversize canvas, XML that does not parse) is never fixed:
   report it, do not try to work around the refusal.
 - `check` and `agent-help` never write files; `fix` does, and `fix --optimize` also runs the svgo command it is given.

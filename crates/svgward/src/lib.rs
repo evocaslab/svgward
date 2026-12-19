@@ -13,12 +13,14 @@
 mod css;
 mod pyrepr;
 mod rules;
+mod theme;
 mod tree;
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 pub use pyrepr::{list_repr, str_repr};
+pub use theme::{ThemeMode, ThemeResult, recolour};
 pub use tree::DEPTH_LIMIT;
 
 use rules::{SVG, XLINK};
