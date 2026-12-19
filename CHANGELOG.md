@@ -5,6 +5,10 @@ All notable changes to svgward. The format follows Keep a Changelog; versions fo
 
 ## Unreleased
 
+### Added
+
+- `.pre-commit-hooks.yaml` ships the `svgward` hook (prek), built from the `rev` a repo names.
+
 ### Changed
 
 - The Cargo package is `evocaslab-svgward` (command and library stay `svgward`); the command also ships as

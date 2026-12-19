@@ -98,14 +98,14 @@ What this repo needs, by context, is declared in [needs.yaml](needs.yaml) (HQ co
 | `cargo` (tool) | develop, test, ci, release | required | builds and tests svgward (`just q-lint`, `just q-test`); rustup installs the pinned toolchain |
 | `cargo-deny` (tool) | develop, ci | required | licence, advisory, ban (no network crates) and source check of the dependencies (`just q-deny`) |
 | `just` (tool) | develop, ci, release | required | the gate is `just q-check`; a release is `just release` |
-| `uv` (tool) | develop, ci | required | runs the needs app and zizmor (`just q-needs`, `just q-actions`) |
+| `uv` (tool) | develop, test, ci | required | runs the needs app and zizmor (`just q-needs`, `just q-actions`); the hook test runs prek with uvx |
 | `python` (tool) | develop, ci | required | the interpreter uv installs for the gate's helper scripts |
 | `svgo` (tool) | run | optional | `svgward fix --optimize` runs it (or the `--svgo` command) |
 | `gh` (tool) | develop | optional | issues and pull requests |
 | `ommascan` (tool) | develop | optional | public-profile security scan (`just q-ommascan`) |
 | `OMMASCAN_RULES` (env) | develop | optional | the ommascan rules directory for `just q-ommascan` |
 | `crates.io,static.crates.io,index.crates.io` (network) | develop, ci, release | required | cargo fetches the Rust dependencies |
-| `pypi.org,files.pythonhosted.org` (network) | develop, ci | required | uv fetches zizmor and the helper scripts' dependencies |
+| `pypi.org,files.pythonhosted.org` (network) | develop, test, ci | required | uv fetches zizmor, prek for the hook test and the helper scripts' dependencies |
 <!-- needs:end -->
 
 ## License
