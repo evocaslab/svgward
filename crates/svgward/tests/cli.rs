@@ -192,8 +192,7 @@ fn theme_media_and_replace_pass_check() {
     assert_eq!(std::fs::read_to_string(&media_out).expect("media"), corpus("theme:prefers-color-scheme-dark"));
 
     let replace_out = dir.path().join("logo-current.svg").to_string_lossy().into_owned();
-    let (code, stdout, _) =
-        run(&["theme", &src, "--map", "#111111=currentColor", "--replace", "--out", &replace_out]);
+    let (code, stdout, _) = run(&["theme", &src, "--map", "#111111=currentColor", "--replace", "--out", &replace_out]);
     assert_eq!(code, 0, "{stdout}");
     assert_eq!(run(&["check", &replace_out]).0, 0);
     assert_eq!(std::fs::read_to_string(&replace_out).expect("replace"), corpus("theme:current-color"));
@@ -216,5 +215,10 @@ fn theme_json_dry_run_and_usage_errors() {
     assert_eq!(data["files"][0], serde_json::json!({"path": src, "status": "themed", "changes": 1, "error": null}));
     assert_eq!(data["summary"], serde_json::json!({"files": 1, "refused": 0, "dry_run": true}));
     assert_eq!(std::fs::read_to_string(&src).expect("unchanged"), two_colour);
+    let out = dir.path().join("out.svg").to_string_lossy().into_owned();
+    assert_eq!(run(&["theme", &src, &src, "--map", "#111=#eee", "--out", &out]).0, 2);
     assert_eq!(run(&["theme", &src, "--map", "nope"]).0, 2);
+    assert_eq!(run(&["theme", &src, "--map", "=#eee"]).0, 2);
+    assert_eq!(run(&["theme", &src, "--map", "  =#eee"]).0, 2);
+    assert_eq!(run(&["theme", &src, "--map", "#111="]).0, 2);
 }

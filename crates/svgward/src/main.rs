@@ -194,7 +194,7 @@ pub fn main() -> ExitCode {
         Cmd::Theme { files, out: target, maps, replace, dry_run, as_json } => {
             if target.is_some() && files.len() != 1 {
                 let _ = writeln!(std::io::stderr(), "--out takes exactly one file");
-                return ExitCode::from(1);
+                return ExitCode::from(2);
             }
             let mut parsed_maps = Vec::with_capacity(maps.len());
             for item in maps {
@@ -202,6 +202,10 @@ pub fn main() -> ExitCode {
                     let _ = writeln!(std::io::stderr(), "svgward: invalid --map {item:?}: expected FROM=TO");
                     return ExitCode::from(2);
                 };
+                if from.trim().is_empty() || to.trim().is_empty() {
+                    let _ = writeln!(std::io::stderr(), "svgward: invalid --map {item:?}: expected FROM=TO");
+                    return ExitCode::from(2);
+                }
                 parsed_maps.push((from.to_owned(), to.to_owned()));
             }
             let mode = if replace { ThemeMode::Replace } else { ThemeMode::Media };

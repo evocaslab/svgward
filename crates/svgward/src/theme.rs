@@ -148,6 +148,7 @@ fn apply_media(e: &mut Element, map: &HashMap<String, String>, state: &mut Media
         if attr.ns.is_empty()
             && COLOUR_ATTRS.contains(&attr.local.as_str())
             && let Some(to) = map.get(&normalize_colour(&attr.value))
+            && attr.value != *to
         {
             to_add.push(state.class_for(&attr.local, to));
             state.changes += 1;
@@ -300,5 +301,14 @@ mod tests {
         let bad_maps = vec![("#111".to_owned(), "url(https://evil.example/x)".to_owned())];
         let err = recolour(TWO_COLOUR, &bad_maps, ThemeMode::Media).expect_err("unsafe colour refused");
         assert!(err.0.contains("unsafe target colour"));
+    }
+
+    #[test]
+    fn media_mode_skips_attribute_already_at_target() {
+        let maps = vec![("#111".to_owned(), "#111".to_owned())];
+        let res = recolour(TWO_COLOUR, &maps, ThemeMode::Media).expect("recolour");
+        assert_eq!(res.changes, 0);
+        assert!(!res.output.contains("<style>"));
+        assert!(!res.output.contains("class="));
     }
 }
