@@ -21,8 +21,18 @@ vision:
   uk: Кожен SVG, який приймає продукт, проходить одну перевірку, що пояснює кожну знахідку.
   en: Every SVG a product accepts passes one check that explains each finding.
 values:
-  uk: Список дозволеного, а не заборонного. Кожна знахідка пояснена. Жодної мережі. Нічого не публікуємо без рішення власника.
-  en: Allowlist, never denylist. Every finding explained. No network. Nothing published without the owner's decision.
+  - word: {uk: Дозволене, en: Allowlist}
+    line: {uk: "Список дозволеного, а не заборонного.", en: "Allowlist, never denylist."}
+    behaviour: {uk: "Тому вважаємо знахідкою кожен елемент, якого немає в списку.", en: "So we treat every unlisted element as a finding."}
+  - word: {uk: Пояснення, en: Explanation}
+    line: {uk: Кожна знахідка пояснена., en: Every finding explained.}
+    behaviour: {uk: "Тому кажемо, що знайдено і чому.", en: "So we say what was found and why."}
+  - word: {uk: Автономність, en: Offline}
+    line: {uk: Жодної мережі., en: No network.}
+    behaviour: {uk: "Тому не додаємо залежностей, що виходять у мережу.", en: "So we add no dependency that opens a connection."}
+  - word: {uk: Рішення власника, en: Consent}
+    line: {uk: Нічого не публікуємо без рішення власника., en: Nothing published without the owner's decision.}
+    behaviour: {uk: "Тому публікацію залишаємо власникові.", en: "So we leave publishing to the owner."}
 
 # One saturated primary and a contrast-tested pair in light and dark (colours are remapped by value).
 roles:
