@@ -97,15 +97,16 @@ fn add_class(e: &mut Element, class_name: &str) {
     }
 }
 
-fn apply_replace(e: &mut Element, map: &HashMap<String, String>, changes: &mut usize) {
+fn apply_replace(e: &mut Element, map: &HashMap<String, (String, String)>, changes: &mut usize) {
     for attr in &mut e.attrs {
-        if attr.ns.is_empty()
-            && COLOUR_ATTRS.contains(&attr.local.as_str())
-            && let Some(to) = map.get(&normalize_colour(&attr.value))
-            && attr.value != *to
-        {
-            attr.value = to.clone();
-            *changes += 1;
+        if attr.ns.is_empty() && COLOUR_ATTRS.contains(&attr.local.as_str()) {
+            let norm = normalize_colour(&attr.value);
+            if let Some((to, to_norm)) = map.get(&norm)
+                && norm != *to_norm
+            {
+                attr.value = to.clone();
+                *changes += 1;
+            }
         }
     }
     for child in &mut e.children {
@@ -142,16 +143,17 @@ impl MediaState {
     }
 }
 
-fn apply_media(e: &mut Element, map: &HashMap<String, String>, state: &mut MediaState) {
+fn apply_media(e: &mut Element, map: &HashMap<String, (String, String)>, state: &mut MediaState) {
     let mut to_add = Vec::new();
     for attr in &e.attrs {
-        if attr.ns.is_empty()
-            && COLOUR_ATTRS.contains(&attr.local.as_str())
-            && let Some(to) = map.get(&normalize_colour(&attr.value))
-            && attr.value != *to
-        {
-            to_add.push(state.class_for(&attr.local, to));
-            state.changes += 1;
+        if attr.ns.is_empty() && COLOUR_ATTRS.contains(&attr.local.as_str()) {
+            let norm = normalize_colour(&attr.value);
+            if let Some((to, to_norm)) = map.get(&norm)
+                && norm != *to_norm
+            {
+                to_add.push(state.class_for(&attr.local, to));
+                state.changes += 1;
+            }
         }
     }
     for class_name in to_add {
@@ -183,7 +185,7 @@ pub fn recolour(text: &str, mappings: &[(String, String)], mode: ThemeMode) -> R
         if !is_safe_colour(to_trimmed) {
             return Err(Refused(format!("unsafe target colour: {}", head(to_trimmed, 40))));
         }
-        map.insert(from_norm, to_trimmed.to_owned());
+        map.insert(from_norm, (to_trimmed.to_owned(), normalize_colour(to_trimmed)));
     }
 
     let (findings, mut root) = inspect_tree(text)?;
@@ -310,5 +312,13 @@ mod tests {
         assert_eq!(res.changes, 0);
         assert!(!res.output.contains("<style>"));
         assert!(!res.output.contains("class="));
+    }
+
+    #[test]
+    fn replace_mode_skips_equivalent_target_spelling() {
+        let maps = vec![("#111".to_owned(), "#111".to_owned()), ("#ffffff".to_owned(), "#FFF".to_owned())];
+        let res = recolour(TWO_COLOUR, &maps, ThemeMode::Replace).expect("recolour");
+        assert_eq!(res.changes, 0);
+        assert_eq!(res.output, TWO_COLOUR);
     }
 }
