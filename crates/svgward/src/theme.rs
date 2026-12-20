@@ -97,16 +97,24 @@ fn add_class(e: &mut Element, class_name: &str) {
     }
 }
 
+fn match_colour_attr<'a>(attr: &Attr, map: &'a HashMap<String, (String, String)>) -> Option<&'a str> {
+    if !attr.ns.is_empty() || !COLOUR_ATTRS.contains(&attr.local.as_str()) {
+        return None;
+    }
+    let norm = normalize_colour(&attr.value);
+    let (to, to_norm) = map.get(&norm)?;
+    // Setting `color` to `currentColor` makes it inherit its own value and breaks `currentColor` for descendants.
+    if norm == *to_norm || (attr.local == "color" && to_norm == "currentcolor") {
+        return None;
+    }
+    Some(to.as_str())
+}
+
 fn apply_replace(e: &mut Element, map: &HashMap<String, (String, String)>, changes: &mut usize) {
     for attr in &mut e.attrs {
-        if attr.ns.is_empty() && COLOUR_ATTRS.contains(&attr.local.as_str()) {
-            let norm = normalize_colour(&attr.value);
-            if let Some((to, to_norm)) = map.get(&norm)
-                && norm != *to_norm
-            {
-                attr.value = to.clone();
-                *changes += 1;
-            }
+        if let Some(to) = match_colour_attr(attr, map) {
+            attr.value = to.to_owned();
+            *changes += 1;
         }
     }
     for child in &mut e.children {
@@ -146,14 +154,9 @@ impl MediaState {
 fn apply_media(e: &mut Element, map: &HashMap<String, (String, String)>, state: &mut MediaState) {
     let mut to_add = Vec::new();
     for attr in &e.attrs {
-        if attr.ns.is_empty() && COLOUR_ATTRS.contains(&attr.local.as_str()) {
-            let norm = normalize_colour(&attr.value);
-            if let Some((to, to_norm)) = map.get(&norm)
-                && norm != *to_norm
-            {
-                to_add.push(state.class_for(&attr.local, to));
-                state.changes += 1;
-            }
+        if let Some(to) = match_colour_attr(attr, map) {
+            to_add.push(state.class_for(&attr.local, to));
+            state.changes += 1;
         }
     }
     for class_name in to_add {
@@ -320,5 +323,26 @@ mod tests {
         let res = recolour(TWO_COLOUR, &maps, ThemeMode::Replace).expect("recolour");
         assert_eq!(res.changes, 0);
         assert_eq!(res.output, TWO_COLOUR);
+    }
+
+    #[test]
+    fn does_not_rewrite_color_attribute_to_current_color() {
+        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" color="#111"><rect fill="#111" /></svg>"##;
+        let maps = vec![("#111".to_owned(), "currentColor".to_owned())];
+
+        let replaced = recolour(svg, &maps, ThemeMode::Replace).expect("replace");
+        assert_eq!(replaced.changes, 1);
+        assert!(replaced.output.contains(r##"color="#111""##));
+        assert!(replaced.output.contains(r#"fill="currentColor""#));
+
+        let media = recolour(svg, &maps, ThemeMode::Media).expect("media");
+        assert_eq!(media.changes, 1);
+        assert!(!media.output.contains("color: currentColor"));
+        assert!(media.output.contains("fill: currentColor;"));
+
+        let concrete = vec![("#111".to_owned(), "#eee".to_owned())];
+        let replaced_concrete = recolour(svg, &concrete, ThemeMode::Replace).expect("replace concrete");
+        assert_eq!(replaced_concrete.changes, 2);
+        assert!(replaced_concrete.output.contains(r##"color="#eee""##));
     }
 }
