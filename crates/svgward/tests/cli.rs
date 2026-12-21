@@ -157,7 +157,7 @@ fn version_carries_the_build_stamp() {
 fn agent_help_names_the_contract() {
     let (code, stdout, _) = run(&["agent-help"]);
     assert_eq!(code, 0);
-    for word in ["check", "fix", "--json", "--dry-run", "schema_version", "Exit codes"] {
+    for word in ["check", "fix", "theme", "--map", "--json", "--dry-run", "schema_version", "Exit codes"] {
         assert!(stdout.contains(word), "{word}");
     }
     assert!(stdout.lines().count() < 150, "agent-help is a short page");
@@ -173,4 +173,52 @@ fn skill_reference_is_the_agent_help_page() {
     }
     let saved = std::fs::read_to_string(path).expect("references/agent-help.txt (run just q-golden)");
     assert_eq!(saved, stdout, "skills/svgward/references/agent-help.txt is stale: run just q-golden");
+}
+
+#[test]
+fn theme_media_and_replace_pass_check() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let two_colour = concat!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">"##,
+        r##"<rect width="64" height="64" fill="#ffffff" />"##,
+        r##"<path d="M8 8h48v48H8z" fill="#111111" /></svg>"##,
+    );
+    let src = write(dir.path(), "logo.svg", two_colour);
+    let media_out = dir.path().join("logo-media.svg").to_string_lossy().into_owned();
+    let args = ["theme", &src, "--map", "#ffffff=#111111", "--map", "#111111=#eeeeee", "--out", &media_out];
+    let (code, stdout, _) = run(&args);
+    assert_eq!(code, 0, "{stdout}");
+    assert_eq!(run(&["check", &media_out]).0, 0);
+    assert_eq!(std::fs::read_to_string(&media_out).expect("media"), corpus("theme:prefers-color-scheme-dark"));
+
+    let replace_out = dir.path().join("logo-current.svg").to_string_lossy().into_owned();
+    let (code, stdout, _) = run(&["theme", &src, "--map", "#111111=currentColor", "--replace", "--out", &replace_out]);
+    assert_eq!(code, 0, "{stdout}");
+    assert_eq!(run(&["check", &replace_out]).0, 0);
+    assert_eq!(std::fs::read_to_string(&replace_out).expect("replace"), corpus("theme:current-color"));
+}
+
+#[test]
+fn theme_json_dry_run_and_usage_errors() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let two_colour = concat!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">"##,
+        r##"<rect width="64" height="64" fill="#ffffff" />"##,
+        r##"<path d="M8 8h48v48H8z" fill="#111111" /></svg>"##,
+    );
+    let src = write(dir.path(), "logo.svg", two_colour);
+    let (code, stdout, _) = run(&["theme", "--dry-run", "--json", &src, "--map", "#111=#eee"]);
+    assert_eq!(code, 0, "{stdout}");
+    let data: Value = serde_json::from_str(&stdout).expect("JSON");
+    assert_eq!(data["schema_version"], 1);
+    assert_eq!(data["command"], "theme");
+    assert_eq!(data["files"][0], serde_json::json!({"path": src, "status": "themed", "changes": 1, "error": null}));
+    assert_eq!(data["summary"], serde_json::json!({"files": 1, "refused": 0, "dry_run": true}));
+    assert_eq!(std::fs::read_to_string(&src).expect("unchanged"), two_colour);
+    let out = dir.path().join("out.svg").to_string_lossy().into_owned();
+    assert_eq!(run(&["theme", &src, &src, "--map", "#111=#eee", "--out", &out]).0, 2);
+    assert_eq!(run(&["theme", &src, "--map", "nope"]).0, 2);
+    assert_eq!(run(&["theme", &src, "--map", "=#eee"]).0, 2);
+    assert_eq!(run(&["theme", &src, "--map", "  =#eee"]).0, 2);
+    assert_eq!(run(&["theme", &src, "--map", "#111="]).0, 2);
 }
