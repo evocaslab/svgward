@@ -49,6 +49,11 @@ q-actions:
 q-deny:
     cargo deny --locked check
 
-# The gate: format, clippy, tests, needs, actions and the dependencies.
+# Every file has a licence and a copyright holder (REUSE.toml, reuse-tool pinned).
 [group('quality')]
-q-check: q-lint q-test q-needs q-actions q-deny
+q-reuse:
+    uvx reuse@6.2.0 lint
+
+# The gate: format, clippy, tests, needs, actions, the dependencies and the REUSE licence check.
+[group('quality')]
+q-check: q-lint q-test q-needs q-actions q-deny q-reuse

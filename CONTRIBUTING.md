@@ -20,7 +20,9 @@ CI runs the same `just q-check` on every pull request; the `gate` job must be gr
 3. Fixtures are synthetic SVGs you made; never add someone else's file.
 4. A change to a `--json` output or `svgward agent-help` gets a `CHANGELOG.md` line (and a `schema_version` bump when
    a key is removed, renamed or retyped).
-5. Sign off your commits (`git commit -s`, the [DCO](https://developercertificate.org/)). Say in the pull request if an
+5. Every commit of an outside contribution carries a `Signed-off-by` line (`git commit --signoff`): with it you
+   certify the [Developer Certificate of Origin 1.1](https://developercertificate.org/). There is no contributor
+   agreement. Say in the pull request if an
    AI tool wrote part of the change; you must understand and be able to explain all of it.
 
 A vulnerability goes through [SECURITY.md](SECURITY.md), not an issue.
