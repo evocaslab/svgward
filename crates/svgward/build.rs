@@ -7,7 +7,8 @@ use std::process::Command;
 /// The trimmed output of `git <args>` run in the crate's directory, `None` on any failure.
 fn git(args: &[&str]) -> Option<String> {
     let dir = std::env::var_os("CARGO_MANIFEST_DIR")?;
-    let out = Command::new("git").arg("-C").arg(dir).args(args).output().ok()?;
+    // `core.fsmonitor=false`: the crate folder's own .git/config must not run a command.
+    let out = Command::new("git").args(["-c", "core.fsmonitor=false"]).arg("-C").arg(dir).args(args).output().ok()?;
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).trim().to_owned())
 }
 
