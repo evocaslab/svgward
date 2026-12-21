@@ -9,8 +9,7 @@ use crate::tree::{self, Attr, Element, Node};
 use crate::{Refused, inspect, inspect_tree, list_repr};
 
 const COLOUR_ATTRS: &[&str] = &["fill", "stroke", "stop-color", "flood-color", "lighting-color", "color"];
-const COLOUR_FUNCS: &[&str] =
-    &["rgb(", "rgba(", "hsl(", "hsla(", "hwb(", "lab(", "lch(", "oklab(", "oklch(", "color("];
+const COLOUR_FUNCS: &[&str] = &["rgb(", "rgba(", "hsl(", "hsla(", "hwb(", "lab(", "lch(", "oklab(", "oklch(", "color("];
 
 /// How [`recolour`] applies the colour mappings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -205,13 +204,8 @@ pub fn recolour(text: &str, mappings: &[(String, String)], mode: ThemeMode) -> R
         ThemeMode::Media => {
             let mut existing_classes = HashSet::new();
             collect_classes(&root, &mut existing_classes);
-            let mut state = MediaState {
-                existing_classes,
-                rule_index: HashMap::new(),
-                rules: Vec::new(),
-                next_id: 0,
-                changes: 0,
-            };
+            let mut state =
+                MediaState { existing_classes, rule_index: HashMap::new(), rules: Vec::new(), next_id: 0, changes: 0 };
             apply_media(&mut root, &map, &mut state);
             if !state.rules.is_empty() {
                 let mut css = String::from("@media (prefers-color-scheme: dark) {");
@@ -298,7 +292,7 @@ mod tests {
 
     #[test]
     fn refuses_dirty_input_and_unsafe_target() {
-        let dirty = r#"<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script><rect fill="#111" /></svg>"#;
+        let dirty = r##"<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script><rect fill="#111" /></svg>"##;
         let maps = vec![("#111".to_owned(), "#eee".to_owned())];
         let err = recolour(dirty, &maps, ThemeMode::Media).expect_err("dirty input refused");
         assert!(err.0.contains("input has findings"));
