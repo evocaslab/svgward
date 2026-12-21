@@ -1,0 +1,4 @@
+[[ignore]]
+paths = ["crates/svgward/src/main.rs"]
+rules = ["rust-command-dynamic"]
+reason = "`fix --optimize <command>` runs the svgo command the person at the terminal typed; it is the feature, not input from a file or a network, and the output is checked again afterwards."
