@@ -10,7 +10,7 @@ registry names yourself; those are the maintainer's decisions.
   first: add its `name` and `input`, run `just q-golden`, and read the diff (a changed line is a behaviour change).
   Allowlist, never denylist: an unlisted element, attribute or namespace is a finding.
 - Fixtures are synthetic; never add a real client's or private repo's SVG.
-- Gate: `just q-check` (cargo fmt, clippy with `-D warnings`, the tests, needs.yaml, zizmor, cargo-deny). The `gate`
+- Gate: `just q-check` (cargo fmt, clippy with `-D warnings`, the tests, needs.yaml, zizmor, cargo-deny, `reuse lint`). The `gate`
   CI job runs the same recipe on every pull request and is the required check on `main`; land through a pull
   request once it is green.
 - No network: never use `std::net` (clippy.toml) or add an HTTP, TLS, socket or async-runtime crate (deny.toml).
@@ -39,7 +39,7 @@ registry names yourself; those are the maintainer's decisions.
 
 | Prefix | Meaning |
 | --- | --- |
-| `q-` | quality: `q-fmt`, `q-lint` (fmt check, clippy), `q-test`, `q-golden` (rewrite tests/golden.json), `q-fuzz` (long property run), `q-needs` (needs.yaml), `q-actions` (zizmor), `q-deny` (cargo-deny), `q-check` (the gate) |
+| `q-` | quality: `q-fmt`, `q-lint` (fmt check, clippy), `q-test`, `q-golden` (rewrite tests/golden.json), `q-fuzz` (long property run), `q-needs` (needs.yaml), `q-actions` (zizmor), `q-deny` (cargo-deny), `q-reuse` (`reuse lint`, REUSE.toml), `q-check` (the gate) |
 | `release` | `release <X.Y.Z> [push]`: the gate, then the annotated tag (`scripts/release.sh`) |
 
 The root `justfile` imports `just/*.just`.
