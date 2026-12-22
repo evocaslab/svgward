@@ -20,23 +20,35 @@ name = "svgward"
 [[bin]]
 name = "svgward"
 path = "src/main.rs"
+required-features = ["cli"]
+
+[[bin]]
+name = "evocaslab-svgward"
+path = "src/bin/evocaslab-svgward.rs"
+required-features = ["cli"]
 
 [lints]
 workspace = true
 
-# Exact pins; each is the smallest crate for its job.
+# Caret ranges so a library user's own lock decides the versions; Cargo.lock keeps the exact ones for the binary.
+# Each is the smallest crate for its job.
 [dependencies]
-# Command line: subcommands, usage errors exit 2 as before.
-clap = { version = "=4.6.10", features = ["derive"] }
+# Command line (feature `cli`): subcommands, usage errors exit 2 as before.
+clap = { version = "4.6", features = ["derive"], optional = true }
 # Allowlist patterns (CSS, URLs, processing instructions); no backreferences or lookaround, see rules.rs.
-regex = "=1.13.2"
+regex = "1.13"
 # XML parsing: read-only, no network, refuses unknown entities; DTD allowed only after the <!ENTITY pre-check.
-roxmltree = "=0.21.2"
+roxmltree = "0.21"
 # The --json contract.
-serde = { version = "=1.0.230", features = ["derive"] }
-serde_json = "=1.0.157"
-# Splits the --svgo command as Python's shlex did.
-shlex = "=2.0.1"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+# Splits the --svgo command as Python's shlex did (feature `cli`).
+shlex = { version = "2.0", optional = true }
+
+[features]
+# The binaries need clap and shlex; a library user turns them off with `default-features = false`.
+default = ["cli"]
+cli = ["dep:clap", "dep:shlex"]
 
 [dev-dependencies]
 proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
