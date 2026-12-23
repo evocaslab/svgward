@@ -1,0 +1,142 @@
+{
+  "cases": [
+    {
+      "name": "logo passes",
+      "profile": "logo",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\" role=\"img\"><title>Mark</title><path fill=\"currentColor\" d=\"M0 0h8\"/></svg>",
+      "findings": []
+    },
+    {
+      "name": "logo fails every static rule",
+      "profile": "logo",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"8\" height=\"100%\"><text>A</text><image href=\"data:image/png;base64,AA==\"/></svg>",
+      "findings": [
+        "logo: no viewBox",
+        "logo: needs role=\"img\" with a <title>, or aria-hidden=\"true\"",
+        "logo: no prefers-color-scheme rule or currentColor",
+        "logo: fixed width 8 on the root",
+        "logo: <text>: convert it to paths",
+        "logo: <image>: no raster inside a mark"
+      ]
+    },
+    {
+      "name": "a dark variant keeps fixed colours; a decorative mark needs no title",
+      "profile": "logo",
+      "file": "brand/mark-on-dark.svg",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\" aria-hidden=\"true\"><path fill=\"#fff\" d=\"M0 0h8\"/></svg>",
+      "findings": []
+    },
+    {
+      "name": "bad viewBox",
+      "profile": "illustration",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 0 8\" aria-hidden=\"true\"/>",
+      "findings": ["illustration: viewBox is not four numbers with a positive size"]
+    },
+    {
+      "name": "size budget",
+      "profile": "illustration",
+      "max_bytes": 20,
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\" aria-hidden=\"true\"/>",
+      "findings": ["illustration: 79 bytes, over the budget of 20"]
+    },
+    {
+      "name": "icon passes with a label",
+      "profile": "icon",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\" aria-label=\"Close\"><path fill=\"currentColor\" d=\"M0 0h8\"/></svg>",
+      "findings": []
+    },
+    {
+      "name": "icon with no name and a fixed colour",
+      "profile": "icon",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\"><path fill=\"#000\" d=\"M0 0h8\"/></svg>",
+      "findings": [
+        "icon: no <title>, aria-label or aria-hidden=\"true\"",
+        "icon: colour does not follow the page: use currentColor"
+      ]
+    },
+    {
+      "name": "diagram served as an image keeps its script",
+      "profile": "diagram",
+      "served_as_image": true,
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\" role=\"img\"><title>T</title><desc>D</desc><style>rect{fill:var(--fg)}</style><script>go()</script></svg>",
+      "findings": []
+    },
+    {
+      "name": "diagram script is a finding unless the repo says image",
+      "profile": "diagram",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\" role=\"img\"><title>T</title><style>rect{fill:#000}</style><script>go()</script></svg>",
+      "findings": [
+        "element <script>",
+        "diagram: no <desc>",
+        "diagram: no theme: a custom property, prefers-color-scheme or currentColor"
+      ]
+    },
+    {
+      "name": "a kept script may not load from outside or run handlers",
+      "profile": "diagram",
+      "served_as_image": true,
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\" aria-hidden=\"true\" color=\"currentColor\" onload=\"go()\"><script href=\"https://e.example/x.js\"/></svg>",
+      "findings": ["<svg> handler onload", "<script> href 'https://e.example/x.js'"]
+    },
+    {
+      "name": "served as image does not allow scripts in a logo",
+      "profile": "logo",
+      "served_as_image": true,
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\" aria-hidden=\"true\" color=\"currentColor\"><script>go()</script></svg>",
+      "findings": ["element <script>"]
+    },
+    {
+      "name": "upload has the safety rules and a cap only",
+      "profile": "upload",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"8\"/>",
+      "findings": []
+    },
+    {
+      "name": "animated passes",
+      "profile": "animated",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\" role=\"img\"><title>T</title><style>:root{--d:2s} rect{fill:currentColor;animation:in var(--d) ease-out 1 both} @keyframes in{from{opacity:0;transform:scale(.5)}to{opacity:1}} @media (prefers-reduced-motion: reduce){rect{animation:none}}</style><rect/></svg>",
+      "findings": []
+    },
+    {
+      "name": "no reduced-motion rule",
+      "profile": "animated",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\" aria-hidden=\"true\" color=\"currentColor\"><style>rect{animation:in 2s} @keyframes in{to{opacity:1}}</style><rect/></svg>",
+      "findings": ["animated: animation without a prefers-reduced-motion rule"]
+    },
+    {
+      "name": "endless loop, flashing, unlisted duration and a layout property",
+      "profile": "animated",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\" aria-hidden=\"true\" color=\"currentColor\"><style>@media (prefers-reduced-motion: no-preference){rect{animation-name:b;animation-duration:0.2s;animation-iteration-count:infinite}} @keyframes b{50%{width:4px}}</style><rect/></svg>",
+      "findings": [
+        "animated: endless animation: a loop over 5 s needs an end",
+        "animated: flash risk: a cycle of 0.2 s repeats",
+        "animated: keyframes animate width (only transform and opacity)"
+      ]
+    },
+    {
+      "name": "a custom property hides nothing",
+      "profile": "animated",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\" aria-hidden=\"true\" color=\"currentColor\"><style>:root{--n:infinite;--d:7s} rect{animation:spin var(--d) linear var(--n)} @media (prefers-reduced-motion: reduce){rect{animation-duration:0.01ms !important}}</style><rect/></svg>",
+      "findings": [
+        "animated: endless animation: a loop over 5 s needs an end",
+        "animated: duration 7 s is not in the list"
+      ]
+    },
+    {
+      "name": "SMIL cannot be stopped by CSS",
+      "profile": "animated",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\" aria-hidden=\"true\" color=\"currentColor\"><rect><animate attributeName=\"x\" from=\"0\" to=\"4\" dur=\"2s\" repeatCount=\"indefinite\"/></rect></svg>",
+      "findings": [
+        "animated: SMIL animation: CSS cannot stop it under prefers-reduced-motion",
+        "animated: <animate> animates x (only transform and opacity)",
+        "animated: endless animation: a loop over 5 s needs an end"
+      ]
+    },
+    {
+      "name": "an animated logo gets the motion rules under its own class",
+      "profile": "logo",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\" aria-hidden=\"true\" color=\"currentColor\"><style>path{transition:opacity 0.2s}</style><path/></svg>",
+      "findings": ["logo: animation without a prefers-reduced-motion rule"]
+    }
+  ]
+}

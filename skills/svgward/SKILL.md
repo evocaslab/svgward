@@ -28,6 +28,9 @@ contract; this skill only says how to use it. A copy for this version is in
 - After you write or edit an SVG, run `svgward check --json FILE...` and read the result: exit 0 clean, 1 a finding or
   a refused file, 2 usage error. Every `--json` output has `schema_version` (now 1); stop and tell the user if it is a
   number you do not know.
+- `check --profile logo|icon|illustration|diagram|upload|animated` adds the rules of the SVG's class (newer than
+  0.3.0; `svgward --help` or `agent-help` shows whether the installed binary has it). `fix` does not fix those
+  findings (they start with the profile's name): edit the file.
 - A finding means: fix your own SVG by hand, or run `svgward fix` on it. `fix` and `theme` rewrite files in place;
   on files the user did not ask you to change, run `--dry-run --json` first to show what would change, then use
   `--out` or ask.

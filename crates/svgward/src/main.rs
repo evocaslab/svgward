@@ -8,7 +8,10 @@ use std::process::{Command, ExitCode};
 
 use clap::{Parser, Subcommand};
 use serde::Serialize;
-use svgward::{Refused, ThemeMode, inspect, list_repr, recolour, sanitize, str_repr};
+use svgward::{
+    CONFIG_FILE, Config, Options, Profile, Refused, ThemeMode, check_profile, inspect, list_repr, recolour, sanitize,
+    str_repr,
+};
 
 /// Of every --json output; bumped only when a key is removed, renamed or retyped.
 const SCHEMA_VERSION: u32 = 1;
@@ -20,7 +23,10 @@ const JSON_HELP: &str = "Print one JSON object (schema_version, command, files, 
 const AGENT_HELP: &str = r#"svgward agent-help: the contract for AI agents and scripts (schema_version 1)
 
 Commands
-  svgward check [--json] FILE...       read-only; report every finding
+  svgward check [--json] [--profile NAME] [--served-as-image] FILE...
+                                       read-only; report every finding; --profile adds the class rules of
+                                       logo|icon|illustration|diagram|upload|animated (else svgward.toml in the
+                                       current directory picks them by path glob); their findings start "NAME:"
   svgward fix [--json] FILE... [--out FILE] [--optimize] [--svgo CMD] [--dry-run]
                                        drop what is not allowed and write the file (in place, or to --out for
                                        one file); --optimize then runs svgo and checks the result again;
@@ -35,7 +41,7 @@ Commands
 Exit codes
   0  check: no file has a finding; fix/theme: every file was written or already clean/unchanged
   1  check: a file has a finding or was refused; fix/theme: a file was refused (left unchanged)
-  2  usage error (unknown option, missing FILE, bad --map)
+  2  usage error (unknown option or profile, missing FILE, bad --map, bad svgward.toml)
 
 --json output (one object on stdout)
   check: {"schema_version": 1, "command": "check",
@@ -79,6 +85,12 @@ enum Cmd {
         /// SVG files.
         #[arg(required = true)]
         files: Vec<PathBuf>,
+        /// Add the rules of this SVG class (docs/profiles.md); without it, svgward.toml picks by path.
+        #[arg(long, value_parser = clap::builder::PossibleValuesParser::new(Profile::ALL.map(Profile::name)))]
+        profile: Option<String>,
+        /// These files are only shown as images, so a `diagram` may keep its `<script>`.
+        #[arg(long)]
+        served_as_image: bool,
         #[arg(long = "json", help = JSON_HELP)]
         as_json: bool,
     },
@@ -182,7 +194,17 @@ pub fn main() -> ExitCode {
     let cli = Cli::parse();
     let mut out = std::io::stdout().lock();
     let result = match cli.command {
-        Cmd::Check { files, as_json } => check(&files, as_json, &mut out),
+        Cmd::Check { files, profile, served_as_image, as_json } => {
+            let config = match load_config() {
+                Ok(config) => config,
+                Err(err) => {
+                    let _ = writeln!(std::io::stderr(), "svgward: {err}");
+                    return ExitCode::from(2);
+                }
+            };
+            let how = Checking { config, profile: profile.as_deref().and_then(Profile::from_name), served_as_image };
+            check(&files, &how, as_json, &mut out)
+        }
         Cmd::Fix { files, out: target, optimize, svgo, dry_run, as_json } => {
             if target.is_some() && files.len() != 1 {
                 let _ = writeln!(std::io::stderr(), "--out takes exactly one file");
@@ -289,11 +311,42 @@ fn emit<R: Serialize, S: Serialize>(out: &mut impl std::io::Write, report: &Repo
     writeln!(out, "{ascii}")
 }
 
-fn check(files: &[PathBuf], as_json: bool, out: &mut impl std::io::Write) -> std::io::Result<bool> {
+/// The current directory's `svgward.toml`; a repo without one gets the safety rules only.
+fn load_config() -> Result<Config, String> {
+    match std::fs::read_to_string(CONFIG_FILE) {
+        Ok(text) => Config::parse(&text),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(Config::default()),
+        Err(err) => Err(format!("{CONFIG_FILE}: {err}")),
+    }
+}
+
+/// How `check` chooses each file's rules: `--profile`, `--served-as-image` and `svgward.toml`.
+struct Checking {
+    config: Config,
+    profile: Option<Profile>,
+    served_as_image: bool,
+}
+
+impl Checking {
+    /// `--profile` wins over the matching entry's profile; the entry's other settings still apply.
+    fn findings(&self, path: &Path, text: &str) -> Result<Vec<String>, Refused> {
+        let name = shown(path);
+        let inside = std::env::current_dir()
+            .ok()
+            .and_then(|cwd| Path::new(&name).strip_prefix(cwd).ok().map(|p| p.to_string_lossy().into_owned()));
+        let rule = self.config.rule_for(inside.as_deref().unwrap_or(&name));
+        let Some(profile) = self.profile.or_else(|| rule.map(|r| r.profile)) else { return inspect(text) };
+        let mut options = rule.map_or_else(Options::default, |r| r.options.clone());
+        options.served_as_image |= self.served_as_image;
+        check_profile(text, path, profile, &options)
+    }
+}
+
+fn check(files: &[PathBuf], how: &Checking, as_json: bool, out: &mut impl std::io::Write) -> std::io::Result<bool> {
     let mut bad = 0;
     let mut rows = Vec::new();
     for path in files {
-        let (status, findings) = match read(path).and_then(|text| inspect(&text)) {
+        let (status, findings) = match read(path).and_then(|text| how.findings(path, &text)) {
             Ok(findings) if findings.is_empty() => ("clean", findings),
             Ok(findings) => ("findings", findings),
             Err(err) => ("refused", vec![format!("refused: {err}")]),
