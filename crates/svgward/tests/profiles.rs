@@ -1,6 +1,5 @@
 //! The class profiles against `tests/profiles.json` (every rule has a passing and a failing sample), and `check`
 //! choosing them by `--profile` and by `svgward.toml`.
-#![expect(clippy::expect_used, reason = "a test fails loudly on a missing file or a broken run")]
 
 use std::path::Path;
 use std::process::Command;
