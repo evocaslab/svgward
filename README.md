@@ -113,7 +113,8 @@ A scheduled `nightly` workflow runs the same gate on `main` once a day.
 
 CI runs the same gate on every pull request:
 [![ci](https://github.com/evocaslab/svgward/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/evocaslab/svgward/actions/workflows/ci.yml).
-How to contribute: [CONTRIBUTING.md](CONTRIBUTING.md); how to report a vulnerability: [SECURITY.md](SECURITY.md).
+How to contribute: [CONTRIBUTING.md](CONTRIBUTING.md); how to report a vulnerability: [SECURITY.md](SECURITY.md);
+security scan record: [docs/security.md](docs/security.md).
 
 Agent rules: [AGENTS.md](AGENTS.md). Brand: [BRAND.md](BRAND.md).
 
