@@ -70,6 +70,21 @@ Policy: [docs/policy.md](docs/policy.md). Serving headers (CSP, `nosniff`) are t
 this tool's job. Design: [ARCHITECTURE.md](ARCHITECTURE.md), [user stories](docs/user-stories.md),
 [decisions](docs/decisions/), [changelog](CHANGELOG.md).
 
+### As a prek hook
+
+The repository ships `.pre-commit-hooks.yaml` (hook `id: svgward`, run on SVG files), built by
+[prek](https://prek.j178.dev/) from the pinned release tag:
+
+```yaml
+repos:
+  - repo: https://github.com/evocaslab/svgward
+    rev: v0.3.0
+    hooks:
+      - id: svgward
+```
+
+Upstream `pre-commit` cannot build that hook: it runs `cargo install --path .`, which a virtual workspace refuses.
+
 ## Use with AI agents
 
 svgward ships what a coding agent needs: one skill, [skills/svgward/SKILL.md](skills/svgward/SKILL.md) (Agent Skills
