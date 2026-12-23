@@ -37,7 +37,7 @@
       "profile": "illustration",
       "max_bytes": 20,
       "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\" aria-hidden=\"true\"/>",
-      "findings": ["illustration: 79 bytes, over the budget of 20"]
+      "findings": ["illustration: 78 bytes, over the budget of 20"]
     },
     {
       "name": "icon passes with a label",
