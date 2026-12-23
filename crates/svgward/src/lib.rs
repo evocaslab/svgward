@@ -10,7 +10,11 @@
 //! The behaviour spec is `tests/golden.json`: findings, statuses and output for every corpus entry
 //! (`crates/svgward/tests/golden.rs`). The crate makes no network call.
 
+#[cfg(feature = "cli")]
+mod config;
 mod css;
+mod motion;
+mod profile;
 mod pyrepr;
 mod rules;
 mod theme;
@@ -19,6 +23,9 @@ mod tree;
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
+#[cfg(feature = "cli")]
+pub use config::{Config, FILE_NAME as CONFIG_FILE, Rule};
+pub use profile::{DURATIONS_MS, Options, Profile, check_profile};
 pub use pyrepr::{list_repr, str_repr};
 pub use theme::{ThemeMode, ThemeResult, recolour};
 pub use tree::DEPTH_LIMIT;
@@ -127,7 +134,9 @@ fn style_problem(style: &Element) -> Option<String> {
     rules::css_problem(&style.own_text())
 }
 
-fn walk(parent: &mut Element, findings: &mut Vec<String>) {
+/// `allow_script` keeps a `<script>` element (its attributes are still checked); only a profile check asks for it,
+/// never [`sanitize`].
+fn walk(parent: &mut Element, findings: &mut Vec<String>, allow_script: bool) {
     let mut i = 0;
     while i < parent.children.len() {
         let Node::Element(child) = &mut parent.children[i] else {
@@ -135,7 +144,8 @@ fn walk(parent: &mut Element, findings: &mut Vec<String>) {
             continue;
         };
         let local = child.local.clone();
-        let mut problem = rules::element_problem(&child.ns, &local);
+        let kept_script = allow_script && child.ns == SVG && local == "script";
+        let mut problem = if kept_script { None } else { rules::element_problem(&child.ns, &local) };
         if problem.is_none() && local == "style" {
             problem = style_problem(child).map(|p| format!("<style> {p}"));
         }
@@ -149,7 +159,7 @@ fn walk(parent: &mut Element, findings: &mut Vec<String>) {
             continue;
         }
         check_attrs(child, findings);
-        walk(child, findings);
+        walk(child, findings, allow_script);
         i += 1;
     }
 }
@@ -187,6 +197,10 @@ fn declared_encoding(text: &str) -> Result<(), Refused> {
 }
 
 fn inspect_tree(text: &str) -> Result<(Vec<String>, Element), Refused> {
+    inspect_tree_allowing(text, false)
+}
+
+fn inspect_tree_allowing(text: &str, allow_script: bool) -> Result<(Vec<String>, Element), Refused> {
     declared_encoding(text)?;
     let mut root = parse(text)?;
     let mut findings = Vec::new();
@@ -205,7 +219,7 @@ fn inspect_tree(text: &str) -> Result<(Vec<String>, Element), Refused> {
         return Err(Refused(format!("<use> expands to over {USE_LIMIT} elements")));
     }
     check_attrs(&mut root, &mut findings);
-    walk(&mut root, &mut findings);
+    walk(&mut root, &mut findings, allow_script);
     Ok((findings, root))
 }
 

@@ -59,7 +59,11 @@ svgward fix FILE... [--out FILE]           # rewrite in place (or to --out, one 
 svgward fix --dry-run FILE...              # report what fix would remove; write nothing
 svgward fix FILE --optimize [--svgo CMD]   # then run svgo and check again
 svgward agent-help                         # the contract: commands, exit codes, --json shapes
+svgward check --profile animated FILE      # add one class's rules: docs/profiles.md
 ```
+
+[Class profiles](docs/profiles.md) (`logo`, `icon`, `illustration`, `diagram`, `upload`, `animated`) add name, colour,
+size and motion rules to the safety check; a repo picks them by path in `svgward.toml`.
 
 In a clone without installing, `cargo run --quiet --` stands for `svgward`. A `v*` tag builds Linux, macOS and
 Windows binaries in the `release` workflow (kept as workflow artifacts).

@@ -5,6 +5,11 @@ All notable changes to svgward. The format follows Keep a Changelog; versions fo
 
 ## Unreleased
 
+### Added
+
+- `check --profile logo|icon|illustration|diagram|upload|animated` (and `--served-as-image`) adds the rules of the
+  SVG's class; `svgward.toml` picks profiles by path glob (docs/profiles.md). Without either, `check` is unchanged.
+
 ## [0.3.0] - 2026-12-23
 
 ### Added

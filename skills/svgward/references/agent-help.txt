@@ -1,7 +1,10 @@
 svgward agent-help: the contract for AI agents and scripts (schema_version 1)
 
 Commands
-  svgward check [--json] FILE...       read-only; report every finding
+  svgward check [--json] [--profile NAME] [--served-as-image] FILE...
+                                       read-only; report every finding; --profile adds the class rules of
+                                       logo|icon|illustration|diagram|upload|animated (else svgward.toml in the
+                                       current directory picks them by path glob); their findings start "NAME:"
   svgward fix [--json] FILE... [--out FILE] [--optimize] [--svgo CMD] [--dry-run]
                                        drop what is not allowed and write the file (in place, or to --out for
                                        one file); --optimize then runs svgo and checks the result again;
@@ -16,7 +19,7 @@ Commands
 Exit codes
   0  check: no file has a finding; fix/theme: every file was written or already clean/unchanged
   1  check: a file has a finding or was refused; fix/theme: a file was refused (left unchanged)
-  2  usage error (unknown option, missing FILE, bad --map)
+  2  usage error (unknown option or profile, missing FILE, bad --map, bad svgward.toml)
 
 --json output (one object on stdout)
   check: {"schema_version": 1, "command": "check",
