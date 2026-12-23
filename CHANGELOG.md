@@ -5,6 +5,8 @@ All notable changes to svgward. The format follows Keep a Changelog; versions fo
 
 ## Unreleased
 
+## [0.3.0] - 2026-12-23
+
 ### Added
 
 - `.pre-commit-hooks.yaml` ships the `svgward` hook (prek), built from the `rev` a repo names.
@@ -18,6 +20,10 @@ All notable changes to svgward. The format follows Keep a Changelog; versions fo
 
 - A file whose XML declaration names an encoding other than UTF-8 (or US-ASCII with only ASCII bytes) is now
   refused: the checks read UTF-8, and a browser decodes by the declaration.
+
+### Added
+
+- the command also ships as evocaslab-svgward
 
 ## 0.2.1 - 2026-12-14
 
