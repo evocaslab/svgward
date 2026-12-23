@@ -117,6 +117,12 @@ How to contribute: [CONTRIBUTING.md](CONTRIBUTING.md); how to report a vulnerabi
 
 Agent rules: [AGENTS.md](AGENTS.md). Brand: [BRAND.md](BRAND.md).
 
+## How this is built
+
+Most of this code and documentation is written by AI coding agents (Claude Code and others) under the maintainer's
+direction. Changes pass the repository's automated checks before they land: formatting and lints, tests, dependency
+and licence checks. Not every line is reviewed by a person. The working rules are in [AGENTS.md](AGENTS.md).
+
 ## Needs
 
 What this repo needs, by context, is declared in [needs.yaml](needs.yaml) (HQ convention `needs-by-context`).
