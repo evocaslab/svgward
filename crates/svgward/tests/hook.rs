@@ -23,6 +23,11 @@ fn prek_try_repo_runs_the_hook() {
         // The test runs inside cargo: the hook's own build must not inherit this build's flags or target.
         .env_remove("RUSTFLAGS")
         .env_remove("CARGO_TARGET_DIR")
+        // The hook installs with the release profile (LTO, one codegen unit). This test checks that it installs and
+        // finds, not how fast it runs: a cheap profile builds it several times faster. release.yml builds the real one.
+        .env("CARGO_PROFILE_RELEASE_LTO", "off")
+        .env("CARGO_PROFILE_RELEASE_CODEGEN_UNITS", "256")
+        .env("CARGO_PROFILE_RELEASE_OPT_LEVEL", "0")
         .output()
         .expect("run prek");
     let text = String::from_utf8_lossy(&out.stdout);
