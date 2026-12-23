@@ -34,7 +34,7 @@ if git rev-parse --quiet --verify "refs/tags/${tag}" >/dev/null; then
 fi
 grep -q "^version = \"${version//./\\.}\"\$" Cargo.toml ||
     die "Cargo.toml ([workspace.package]) does not have version ${version}"
-grep -q "^## ${version//./\\.} - " CHANGELOG.md || die "CHANGELOG.md has no '## ${version} - <date>' section"
+grep -Eq "^## (\[${version//./\\.}\]|${version//./\\.}) - " CHANGELOG.md || die "CHANGELOG.md has no '## ${version} - <date>' section"
 
 git tag -a "${tag}" -m "Release ${tag}"
 echo "release: created tag ${tag} on ${head}"
