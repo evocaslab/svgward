@@ -162,22 +162,21 @@ pub fn check_profile(text: &str, path: &Path, profile: Profile, options: &Option
     let allow_script = profile == Profile::Diagram && options.served_as_image;
     let (mut findings, root) = inspect_tree_allowing(text, allow_script)?;
     let mut found: Vec<String> = Vec::new();
-    let mut add = |problem: &str| found.push(problem.to_owned());
 
     let budget = options.max_bytes.unwrap_or_else(|| profile.max_bytes());
     if text.len() > budget {
-        add(&format!("{} bytes, over the budget of {budget}", text.len()));
+        found.push(format!("{} bytes, over the budget of {budget}", text.len()));
     }
     if profile != Profile::Upload {
         let page = [view_box_problem(&root), name_problem(&root, profile), colour_problem(&root, profile, path)];
-        page.into_iter().flatten().for_each(&mut add);
+        found.extend(page.into_iter().flatten().map(str::to_owned));
     }
     if matches!(profile, Profile::Logo | Profile::Icon) {
-        mark_problems(&root).iter().for_each(|problem| add(problem));
+        found.extend(mark_problems(&root));
     }
     if profile != Profile::Upload {
         let durations = options.durations_ms.as_deref().unwrap_or(&DURATIONS_MS);
-        motion::findings(&root, durations).iter().for_each(|problem| add(problem));
+        found.extend(motion::findings(&root, durations));
     }
     findings.extend(found.into_iter().map(|problem| format!("{}: {problem}", profile.name())));
     Ok(findings)
