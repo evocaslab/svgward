@@ -2,6 +2,7 @@
 # Copied from evocaslab/hq docs/design/tool-brands/svgward/. The name lives in brand.config.json; texts below repeat it
 # only where a sentence needs it (see ../BRAND.md).
 schema: 1
+profile: cli
 
 languages:
   - {code: uk, label: Укр, name: Українська}
