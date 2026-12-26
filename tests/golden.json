@@ -1457,6 +1457,340 @@
         "output": null,
         "error": "size over 16384 px (1e9 x 99999cm)"
       }
+    },
+    {
+      "name": "attack:raw-newline-in-css-string",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect style=\"a:'\n;mask-image:image-set(&quot;//evil.example/x&quot; 1x);b:'\"/></svg>",
+      "check": {
+        "status": "findings",
+        "findings": [
+          "<rect> style image-set(//evil.example/x)"
+        ]
+      },
+      "fix": {
+        "status": "fixed",
+        "removed": [
+          "<rect> style image-set(//evil.example/x)"
+        ],
+        "output": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect /></svg>",
+        "error": null
+      }
+    },
+    {
+      "name": "newline-in-id",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\"><g id=\"a\nb\"/></svg>",
+      "check": {
+        "status": "findings",
+        "findings": [
+          "<g> id has a line break or tab that HTML keeps"
+        ]
+      },
+      "fix": {
+        "status": "fixed",
+        "removed": [
+          "<g> id has a line break or tab that HTML keeps"
+        ],
+        "output": "<svg xmlns=\"http://www.w3.org/2000/svg\"><g id=\"a b\" /></svg>",
+        "error": null
+      }
+    },
+    {
+      "name": "newlines-between-declarations",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\"><text style=\"\n fill:red;\n font-family:'Open Sans', serif\n\">a</text></svg>",
+      "check": {
+        "status": "clean",
+        "findings": []
+      },
+      "fix": {
+        "status": "clean",
+        "removed": [],
+        "output": "<svg xmlns=\"http://www.w3.org/2000/svg\"><text style=\"  fill:red;  font-family:'Open Sans', serif \">a</text></svg>",
+        "error": null
+      }
+    },
+    {
+      "name": "prefix-below-the-root",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\"><s:text xmlns:s=\"http://www.w3.org/2000/svg\">a</s:text></svg>",
+      "check": {
+        "status": "findings",
+        "findings": [
+          "prefix on <s:text>"
+        ]
+      },
+      "fix": {
+        "status": "fixed",
+        "removed": [
+          "prefix on <s:text>"
+        ],
+        "output": "<svg xmlns=\"http://www.w3.org/2000/svg\"><text>a</text></svg>",
+        "error": null
+      }
+    },
+    {
+      "name": "xlink-under-another-prefix",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\"><use xmlns:x=\"http://www.w3.org/1999/xlink\" x:href=\"#a\"/></svg>",
+      "check": {
+        "status": "findings",
+        "findings": [
+          "<use> XLink prefix x:href"
+        ]
+      },
+      "fix": {
+        "status": "fixed",
+        "removed": [
+          "<use> XLink prefix x:href"
+        ],
+        "output": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"><use xlink:href=\"#a\" /></svg>",
+        "error": null
+      }
+    },
+    {
+      "name": "attributes-that-differ-in-case",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\"><g data-A=\"1\" data-a=\"2\"/></svg>",
+      "check": {
+        "status": "findings",
+        "findings": [
+          "<g> attribute data-a differs from another only in case"
+        ]
+      },
+      "fix": {
+        "status": "fixed",
+        "removed": [
+          "<g> attribute data-a differs from another only in case"
+        ],
+        "output": "<svg xmlns=\"http://www.w3.org/2000/svg\"><g data-A=\"1\" /></svg>",
+        "error": null
+      }
+    },
+    {
+      "name": "remapped-character-reference",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\"><g id=\"&#x80;0\"/><use href=\"#€0\"/></svg>",
+      "check": {
+        "status": "findings",
+        "findings": [
+          "character reference &#x80; that HTML reads as another character"
+        ]
+      },
+      "fix": {
+        "status": "fixed",
+        "removed": [
+          "character reference &#x80; that HTML reads as another character"
+        ],
+        "output": "<svg xmlns=\"http://www.w3.org/2000/svg\"><g id=\"0\" /><use href=\"#€0\" /></svg>",
+        "error": null
+      }
+    },
+    {
+      "name": "malformed-declaration",
+      "input": "<?xml version=\"1.0> leaked text \"?><svg xmlns=\"http://www.w3.org/2000/svg\"></svg>",
+      "check": {
+        "status": "findings",
+        "findings": [
+          "malformed XML declaration <?xml version=\"1.0> leaked text \"?>"
+        ]
+      },
+      "fix": {
+        "status": "fixed",
+        "removed": [
+          "malformed XML declaration <?xml version=\"1.0> leaked text \"?>"
+        ],
+        "output": "<svg xmlns=\"http://www.w3.org/2000/svg\" />",
+        "error": null
+      }
+    },
+    {
+      "name": "fix-uncovers-a-link",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"><g id=\"a0\"><path/></g><g id=\"a1\"><use href=\"http://x/\" xlink:href=\"#a0\"/><use href=\"http://x/\" xlink:href=\"#a0\"/><use href=\"http://x/\" xlink:href=\"#a0\"/><use href=\"http://x/\" xlink:href=\"#a0\"/><use href=\"http://x/\" xlink:href=\"#a0\"/><use href=\"http://x/\" xlink:href=\"#a0\"/><use href=\"http://x/\" xlink:href=\"#a0\"/><use href=\"http://x/\" xlink:href=\"#a0\"/><use href=\"http://x/\" xlink:href=\"#a0\"/><use href=\"http://x/\" xlink:href=\"#a0\"/></g><g id=\"a2\"><use href=\"http://x/\" xlink:href=\"#a1\"/><use href=\"http://x/\" xlink:href=\"#a1\"/><use href=\"http://x/\" xlink:href=\"#a1\"/><use href=\"http://x/\" xlink:href=\"#a1\"/><use href=\"http://x/\" xlink:href=\"#a1\"/><use href=\"http://x/\" xlink:href=\"#a1\"/><use href=\"http://x/\" xlink:href=\"#a1\"/><use href=\"http://x/\" xlink:href=\"#a1\"/><use href=\"http://x/\" xlink:href=\"#a1\"/><use href=\"http://x/\" xlink:href=\"#a1\"/></g><g id=\"a3\"><use href=\"http://x/\" xlink:href=\"#a2\"/><use href=\"http://x/\" xlink:href=\"#a2\"/><use href=\"http://x/\" xlink:href=\"#a2\"/><use href=\"http://x/\" xlink:href=\"#a2\"/><use href=\"http://x/\" xlink:href=\"#a2\"/><use href=\"http://x/\" xlink:href=\"#a2\"/><use href=\"http://x/\" xlink:href=\"#a2\"/><use href=\"http://x/\" xlink:href=\"#a2\"/><use href=\"http://x/\" xlink:href=\"#a2\"/><use href=\"http://x/\" xlink:href=\"#a2\"/></g><g id=\"a4\"><use href=\"http://x/\" xlink:href=\"#a3\"/><use href=\"http://x/\" xlink:href=\"#a3\"/><use href=\"http://x/\" xlink:href=\"#a3\"/><use href=\"http://x/\" xlink:href=\"#a3\"/><use href=\"http://x/\" xlink:href=\"#a3\"/><use href=\"http://x/\" xlink:href=\"#a3\"/><use href=\"http://x/\" xlink:href=\"#a3\"/><use href=\"http://x/\" xlink:href=\"#a3\"/><use href=\"http://x/\" xlink:href=\"#a3\"/><use href=\"http://x/\" xlink:href=\"#a3\"/></g><g id=\"a5\"><use href=\"http://x/\" xlink:href=\"#a4\"/><use href=\"http://x/\" xlink:href=\"#a4\"/><use href=\"http://x/\" xlink:href=\"#a4\"/><use href=\"http://x/\" xlink:href=\"#a4\"/><use href=\"http://x/\" xlink:href=\"#a4\"/><use href=\"http://x/\" xlink:href=\"#a4\"/><use href=\"http://x/\" xlink:href=\"#a4\"/><use href=\"http://x/\" xlink:href=\"#a4\"/><use href=\"http://x/\" xlink:href=\"#a4\"/><use href=\"http://x/\" xlink:href=\"#a4\"/></g><g id=\"a6\"><use href=\"http://x/\" xlink:href=\"#a5\"/><use href=\"http://x/\" xlink:href=\"#a5\"/><use href=\"http://x/\" xlink:href=\"#a5\"/><use href=\"http://x/\" xlink:href=\"#a5\"/><use href=\"http://x/\" xlink:href=\"#a5\"/><use href=\"http://x/\" xlink:href=\"#a5\"/><use href=\"http://x/\" xlink:href=\"#a5\"/><use href=\"http://x/\" xlink:href=\"#a5\"/><use href=\"http://x/\" xlink:href=\"#a5\"/><use href=\"http://x/\" xlink:href=\"#a5\"/></g><use href=\"http://x/\" xlink:href=\"#a6\"/></svg>",
+      "check": {
+        "status": "findings",
+        "findings": [
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'",
+          "<use> href 'http://x/'"
+        ]
+      },
+      "fix": {
+        "status": "refused",
+        "removed": [],
+        "output": null,
+        "error": "still refused after the fix: <use> expands to over 10000 elements"
+      }
+    },
+    {
+      "name": "fix-uncovers-an-id",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"><foo id=\"a0\"/><foo id=\"a1\"/><foo id=\"a2\"/><foo id=\"a3\"/><foo id=\"a4\"/><foo id=\"a5\"/><foo id=\"a6\"/><g id=\"a0\"><path/></g><g id=\"a1\"><use href=\"#a0\"/><use href=\"#a0\"/><use href=\"#a0\"/><use href=\"#a0\"/><use href=\"#a0\"/><use href=\"#a0\"/><use href=\"#a0\"/><use href=\"#a0\"/><use href=\"#a0\"/><use href=\"#a0\"/></g><g id=\"a2\"><use href=\"#a1\"/><use href=\"#a1\"/><use href=\"#a1\"/><use href=\"#a1\"/><use href=\"#a1\"/><use href=\"#a1\"/><use href=\"#a1\"/><use href=\"#a1\"/><use href=\"#a1\"/><use href=\"#a1\"/></g><g id=\"a3\"><use href=\"#a2\"/><use href=\"#a2\"/><use href=\"#a2\"/><use href=\"#a2\"/><use href=\"#a2\"/><use href=\"#a2\"/><use href=\"#a2\"/><use href=\"#a2\"/><use href=\"#a2\"/><use href=\"#a2\"/></g><g id=\"a4\"><use href=\"#a3\"/><use href=\"#a3\"/><use href=\"#a3\"/><use href=\"#a3\"/><use href=\"#a3\"/><use href=\"#a3\"/><use href=\"#a3\"/><use href=\"#a3\"/><use href=\"#a3\"/><use href=\"#a3\"/></g><g id=\"a5\"><use href=\"#a4\"/><use href=\"#a4\"/><use href=\"#a4\"/><use href=\"#a4\"/><use href=\"#a4\"/><use href=\"#a4\"/><use href=\"#a4\"/><use href=\"#a4\"/><use href=\"#a4\"/><use href=\"#a4\"/></g><g id=\"a6\"><use href=\"#a5\"/><use href=\"#a5\"/><use href=\"#a5\"/><use href=\"#a5\"/><use href=\"#a5\"/><use href=\"#a5\"/><use href=\"#a5\"/><use href=\"#a5\"/><use href=\"#a5\"/><use href=\"#a5\"/></g><use href=\"#a6\"/></svg>",
+      "check": {
+        "status": "findings",
+        "findings": [
+          "element <foo>",
+          "element <foo>",
+          "element <foo>",
+          "element <foo>",
+          "element <foo>",
+          "element <foo>",
+          "element <foo>"
+        ]
+      },
+      "fix": {
+        "status": "refused",
+        "removed": [],
+        "output": null,
+        "error": "still refused after the fix: <use> expands to over 10000 elements"
+      }
+    },
+    {
+      "name": "dos:marker-per-vertex",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\"><marker id=\"a0\"><path d=\"M0 0h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1\"/></marker><marker id=\"a1\"><path marker-mid=\"url(#a0)\" d=\"M0 0h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1\"/></marker><marker id=\"a2\"><path marker-mid=\"url(#a1)\" d=\"M0 0h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1\"/></marker><marker id=\"a3\"><path marker-mid=\"url(#a2)\" d=\"M0 0h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1\"/></marker><path marker-mid=\"url(#a3)\" d=\"M0 0h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1h1\"/></svg>",
+      "check": {
+        "status": "refused",
+        "findings": [
+          "refused: patterns, masks, clip paths and markers expand to over 1000000 elements"
+        ]
+      },
+      "fix": {
+        "status": "refused",
+        "removed": [],
+        "output": null,
+        "error": "patterns, masks, clip paths and markers expand to over 1000000 elements"
+      }
+    },
+    {
+      "name": "dos:animated-pattern",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\"><pattern id=\"a0\"><g><path/><path/><path/><path/><path/><path/><path/><path/><path/><path/></g></pattern><pattern id=\"a1\"><g><set attributeName=\"fill\" to=\"url(#a0)\"/><path/><path/><path/><path/><path/><path/><path/><path/><path/><path/></g></pattern><pattern id=\"a2\"><g><set attributeName=\"fill\" to=\"url(#a1)\"/><path/><path/><path/><path/><path/><path/><path/><path/><path/><path/></g></pattern><pattern id=\"a3\"><g><set attributeName=\"fill\" to=\"url(#a2)\"/><path/><path/><path/><path/><path/><path/><path/><path/><path/><path/></g></pattern><pattern id=\"a4\"><g><set attributeName=\"fill\" to=\"url(#a3)\"/><path/><path/><path/><path/><path/><path/><path/><path/><path/><path/></g></pattern><pattern id=\"a5\"><g><set attributeName=\"fill\" to=\"url(#a4)\"/><path/><path/><path/><path/><path/><path/><path/><path/><path/><path/></g></pattern><pattern id=\"a6\"><g><set attributeName=\"fill\" to=\"url(#a5)\"/><path/><path/><path/><path/><path/><path/><path/><path/><path/><path/></g></pattern><g><set attributeName=\"fill\" to=\"url(#a6)\"/><path/></g></svg>",
+      "check": {
+        "status": "refused",
+        "findings": [
+          "refused: patterns, masks, clip paths and markers expand to over 1000000 elements"
+        ]
+      },
+      "fix": {
+        "status": "refused",
+        "removed": [],
+        "output": null,
+        "error": "patterns, masks, clip paths and markers expand to over 1000000 elements"
+      }
+    },
+    {
+      "name": "dos:pattern-in-custom-property",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\"><pattern id=\"a0\"><path/></pattern><pattern id=\"a1\"><g style=\"--v:url(#a0)\"><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/></g></pattern><pattern id=\"a2\"><g style=\"--v:url(#a1)\"><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/></g></pattern><pattern id=\"a3\"><g style=\"--v:url(#a2)\"><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/></g></pattern><pattern id=\"a4\"><g style=\"--v:url(#a3)\"><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/></g></pattern><pattern id=\"a5\"><g style=\"--v:url(#a4)\"><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/></g></pattern><pattern id=\"a6\"><g style=\"--v:url(#a5)\"><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/><path style=\"fill:var(--v)\"/></g></pattern><path style=\"--v:url(#a6);fill:var(--v)\"/></svg>",
+      "check": {
+        "status": "refused",
+        "findings": [
+          "refused: patterns, masks, clip paths and markers expand to over 1000000 elements"
+        ]
+      },
+      "fix": {
+        "status": "refused",
+        "removed": [],
+        "output": null,
+        "error": "patterns, masks, clip paths and markers expand to over 1000000 elements"
+      }
+    },
+    {
+      "name": "dos:pattern-in-sheet",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\"><style>.c0{fill:url(#a0)}.c1{fill:url(#a1)}.c2{fill:url(#a2)}.c3{fill:url(#a3)}.c4{fill:url(#a4)}.c5{fill:url(#a5)}.c6{fill:url(#a6)}</style><pattern id=\"a0\"><g><path/><path/><path/><path/><path/><path/><path/><path/><path/><path/></g></pattern><pattern id=\"a1\"><g><path class=\"c0\"/><path class=\"c0\"/><path class=\"c0\"/><path class=\"c0\"/><path class=\"c0\"/><path class=\"c0\"/><path class=\"c0\"/><path class=\"c0\"/><path class=\"c0\"/><path class=\"c0\"/></g></pattern><pattern id=\"a2\"><g><path class=\"c1\"/><path class=\"c1\"/><path class=\"c1\"/><path class=\"c1\"/><path class=\"c1\"/><path class=\"c1\"/><path class=\"c1\"/><path class=\"c1\"/><path class=\"c1\"/><path class=\"c1\"/></g></pattern><pattern id=\"a3\"><g><path class=\"c2\"/><path class=\"c2\"/><path class=\"c2\"/><path class=\"c2\"/><path class=\"c2\"/><path class=\"c2\"/><path class=\"c2\"/><path class=\"c2\"/><path class=\"c2\"/><path class=\"c2\"/></g></pattern><pattern id=\"a4\"><g><path class=\"c3\"/><path class=\"c3\"/><path class=\"c3\"/><path class=\"c3\"/><path class=\"c3\"/><path class=\"c3\"/><path class=\"c3\"/><path class=\"c3\"/><path class=\"c3\"/><path class=\"c3\"/></g></pattern><pattern id=\"a5\"><g><path class=\"c4\"/><path class=\"c4\"/><path class=\"c4\"/><path class=\"c4\"/><path class=\"c4\"/><path class=\"c4\"/><path class=\"c4\"/><path class=\"c4\"/><path class=\"c4\"/><path class=\"c4\"/></g></pattern><pattern id=\"a6\"><g><path class=\"c5\"/><path class=\"c5\"/><path class=\"c5\"/><path class=\"c5\"/><path class=\"c5\"/><path class=\"c5\"/><path class=\"c5\"/><path class=\"c5\"/><path class=\"c5\"/><path class=\"c5\"/></g></pattern><g><path class=\"c6\"/></g></svg>",
+      "check": {
+        "status": "refused",
+        "findings": [
+          "refused: patterns, masks, clip paths and markers expand to over 1000000 elements"
+        ]
+      },
+      "fix": {
+        "status": "refused",
+        "removed": [],
+        "output": null,
+        "error": "patterns, masks, clip paths and markers expand to over 1000000 elements"
+      }
+    },
+    {
+      "name": "dos:calc-size",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" style=\"width:calc(1e9px)\"></svg>",
+      "check": {
+        "status": "refused",
+        "findings": [
+          "refused: size over 16384 px (None x None)"
+        ]
+      },
+      "fix": {
+        "status": "refused",
+        "removed": [],
+        "output": null,
+        "error": "size over 16384 px (None x None)"
+      }
+    },
+    {
+      "name": "dos:sheet-size",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\"><style>svg{width:1e9px}</style></svg>",
+      "check": {
+        "status": "refused",
+        "findings": [
+          "refused: size over 16384 px (None x None)"
+        ]
+      },
+      "fix": {
+        "status": "refused",
+        "removed": [],
+        "output": null,
+        "error": "size over 16384 px (None x None)"
+      }
     }
   ]
 }

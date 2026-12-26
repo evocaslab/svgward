@@ -4,12 +4,14 @@
 //! Allowlist, not denylist: an element, attribute or namespace that is not listed is a finding and `fix` drops it.
 //! Links (href, xlink:href, url(...)) may point only inside the file (`#id`); `<a>` may also link to http(s) or
 //! mailto, `<image>` may embed a data: PNG, JPEG, GIF or WebP. CSS may not @import, load url()s outside the file, or
-//! declare @font-face. A DOCTYPE with entities (XXE, billion laughs), a `<use>` expansion over [`USE_LIMIT`], nested
-//! patterns, masks, clip paths and markers over [`PAINT_LIMIT`], a size over [`SIZE_LIMIT`] px, nesting over
-//! [`DEPTH_LIMIT`] or a file that does not parse is refused.
+//! declare @font-face. A DOCTYPE with entities (XXE, billion laughs), a file or a `<use>` expansion over [`USE_LIMIT`]
+//! elements, nested patterns, masks, clip paths and markers over [`PAINT_LIMIT`], a root width or height over
+//! [`SIZE_LIMIT`] px, nesting over [`DEPTH_LIMIT`] or a file that does not parse is refused. The limits are estimates
+//! from the file alone; `docs/policy.md` says what they leave out.
 //!
-//! A clean file gives the same elements and style sheets when a page inlines it, where the HTML parser reads it
-//! (`crates/svgward/tests/inline.rs`): what the two parsers read differently is a finding.
+//! A page that inlines a file reads it with the HTML parser. The differences between the two parsers that are known
+//! (`docs/policy.md`) are findings, and `crates/svgward/tests/inline.rs` compares both readings of generated files:
+//! elements, attributes and text. A line break between two parts of a value may stay, where a space means the same.
 //!
 //! The behaviour spec is `tests/golden.json`: findings, statuses and output for every corpus entry
 //! (`crates/svgward/tests/golden.rs`). The crate makes no network call.
@@ -21,10 +23,13 @@ mod expand;
 mod motion;
 mod profile;
 mod pyrepr;
+mod raw;
 mod rules;
+mod size;
 mod theme;
 mod tree;
 
+use std::collections::HashSet;
 use std::fmt;
 
 #[cfg(feature = "cli")]
@@ -34,7 +39,7 @@ pub use pyrepr::{list_repr, str_repr};
 pub use theme::{ThemeMode, ThemeResult, recolour};
 pub use tree::DEPTH_LIMIT;
 
-use rules::SVG;
+use rules::{SVG, XLINK};
 use tree::{Element, Node, Parsed};
 
 /// Elements after expanding every `<use>`.
@@ -83,6 +88,7 @@ fn walk(parent: &mut Element, findings: &mut Vec<String>, allow_script: bool) {
     // HTML reads the children of an SVG <title> or <desc> as HTML elements, with other rules for their content.
     let text_only = matches!(parent.local.as_str(), "title" | "desc").then(|| parent.local.clone());
     let in_style = parent.local == "style";
+    let parent_prefix = parent.prefix.clone(); // that one is a finding already
     let mut i = 0;
     while i < parent.children.len() {
         let child = match &mut parent.children[i] {
@@ -121,19 +127,38 @@ fn walk(parent: &mut Element, findings: &mut Vec<String>, allow_script: bool) {
             parent.remove_child(i);
             continue;
         }
+        if !child.prefix.is_empty() && child.prefix != parent_prefix {
+            findings.push(format!("prefix on <{}:{local}>", rules::head(&child.prefix, 40)));
+        }
         check_attrs(child, findings);
         walk(child, findings, allow_script);
         i += 1;
     }
 }
 
+/// Both readings of a value must be safe. A value or a name that the two parsers only read differently stays: `fix`
+/// writes it as XML read it, in a form HTML reads the same.
 fn check_attrs(e: &mut Element, findings: &mut Vec<String>) {
     let tag = e.local.clone();
+    let mut names = HashSet::new();
     e.attrs.retain(|a| {
-        rules::attr_problem(&tag, &a.ns, &a.local, &a.value).is_none_or(|problem| {
+        let unsafe_value = |value: &str| rules::attr_problem(&tag, &a.ns, &a.local, value);
+        let html = a.html.as_deref();
+        if let Some(problem) = unsafe_value(&a.value).or_else(|| html.and_then(unsafe_value)) {
             findings.push(format!("<{tag}> {problem}"));
-            false
-        })
+            return false;
+        }
+        if !names.insert((a.ns.clone(), a.local.to_lowercase())) {
+            findings.push(format!("<{tag}> attribute {} differs from another only in case", a.local));
+            return false;
+        }
+        if a.ns == XLINK && a.prefix != "xlink" {
+            findings.push(format!("<{tag}> XLink prefix {}:{}", rules::head(&a.prefix, 40), a.local));
+        }
+        if let Some(problem) = html.and_then(|html| rules::reading_problem(&a.ns, &a.local, html)) {
+            findings.push(format!("<{tag}> {problem}"));
+        }
+        true
     });
 }
 
@@ -165,8 +190,12 @@ fn inspect_tree(text: &str) -> Result<(Vec<String>, Element), Refused> {
 
 fn inspect_tree_allowing(text: &str, allow_script: bool) -> Result<(Vec<String>, Element), Refused> {
     declared_encoding(text)?;
-    let Parsed { mut root, outer_comments, prefix } = parse(text)?;
+    let references = raw::remapped_references(text)?;
+    let Parsed { mut root, outer_comments } = parse(text)?;
     let mut findings = Vec::new();
+    if let Some(declaration) = rules::malformed_declaration(text) {
+        findings.push(format!("malformed XML declaration {}", rules::head(declaration, 60)));
+    }
     if rules::has_doctype(text) {
         findings.push("doctype".to_owned());
     }
@@ -174,12 +203,12 @@ fn inspect_tree_allowing(text: &str, allow_script: bool) -> Result<(Vec<String>,
         findings.push(format!("processing instruction {}", rules::head(pi, 60)));
     }
     findings.extend(outer_comments.iter().filter_map(|comment| rules::comment_problem(comment, false)));
-    if let Some(prefix) = prefix {
-        findings.push(format!("prefix on the root <{}:svg>", rules::head(&prefix, 40)));
+    findings.extend(references);
+    if !root.prefix.is_empty() {
+        findings.push(format!("prefix on the root <{}:svg>", rules::head(&root.prefix, 40)));
     }
-    let (width, height) = (root.get("width"), root.get("height"));
-    let styled = rules::style_size_px(root.get("style").unwrap_or_default());
-    if rules::size_px(width).max(rules::size_px(height)).max(styled) > SIZE_LIMIT {
+    if size::largest(&root) > SIZE_LIMIT {
+        let (width, height) = (root.get("width"), root.get("height"));
         let show = |v: Option<&str>| v.unwrap_or("None").to_owned();
         return Err(Refused(format!("size over {SIZE_LIMIT} px ({} x {})", show(width), show(height))));
     }
@@ -200,12 +229,19 @@ pub fn inspect(text: &str) -> Result<Vec<String>, Refused> {
 /// The cleaned SVG text and what was removed.
 ///
 /// # Errors
-/// [`Refused`], as [`inspect`].
+/// [`Refused`], as [`inspect`], and when what is left would be refused or have a finding: the result always passes.
 pub fn sanitize(text: &str) -> Result<(String, Vec<String>), Refused> {
     let (findings, root) = inspect_tree(text)?;
     let mut body = tree::serialize(&root);
     if text.ends_with('\n') {
         body.push('\n');
+    }
+    if !findings.is_empty() {
+        // Dropping a part can bring another to life: the next element with an id, the link behind a link.
+        let left = inspect(&body).map_err(|err| Refused(format!("still refused after the fix: {err}")))?;
+        if !left.is_empty() {
+            return Err(Refused(format!("still has findings after the fix: {}", list_repr(&left))));
+        }
     }
     Ok((body, findings))
 }

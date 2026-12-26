@@ -1,49 +1,111 @@
 //! How much a small file can grow when a browser draws it: `<use>` copies its target, and a pattern, mask, clip path
 //! or marker is drawn for the elements that name it, so a few levels that each name the next one multiply.
 //!
-//! References are read as a browser reads them: the first element with an id wins, a fragment is percent-decoded, and
-//! `url(#id)` is read as CSS. References from a `<style>` sheet are not counted (that needs selector matching).
+//! The count is an upper estimate. References are read as a browser reads them: the first element with an id wins, a
+//! fragment is percent-decoded, and `url(#id)` is read as CSS, in attributes, animations, custom properties and
+//! sheets. A rule of a sheet counts for every element its last simple selector takes ([`Target`]). A marker counts
+//! once per vertex, a custom property once per `var()` in the file.
 
 use std::collections::{HashMap, HashSet};
 
-use crate::css;
+use crate::css::{self, Decl, Target};
 use crate::rules::XLINK;
 use crate::tree::{Element, Node};
 use crate::{PAINT_LIMIT, Refused, USE_LIMIT};
 
-/// Nested calls of [`Graph::size`]; a longer chain of references counts as over the limit.
+/// Nested calls of [`Graph::cost`]; a longer chain of references counts as over the limit.
 const CHAIN_LIMIT: usize = 2_048;
+/// Links in one file, and calls of [`Graph::cost`]; more counts as over the limit.
+const WORK_LIMIT: usize = 1_000_000;
 
 /// Elements that are drawn where another element names them in `url(#id)`.
-const DRAWN: [&str; 4] = ["pattern", "mask", "clipPath", "marker"];
-
-enum Link {
-    /// `<use href>`.
-    Copy(String),
-    /// Drawn once: a clip path or a mask of this element, the template of a pattern.
-    Once(String),
-    /// Inherited, so drawn for every element below too: fill, stroke, markers.
-    Each(String),
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Drawn {
+    Pattern,
+    Marker,
+    /// A mask or a clip path.
+    Cover,
 }
 
-struct Flat {
-    drawn: bool,
-    children: Vec<usize>,
-    links: Vec<Link>,
+/// How an element names another.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum How {
+    /// `<use href>`.
+    Copy,
+    /// Drawn once: a clip path or a mask of this element, the template of a pattern.
+    Once,
+    /// `fill` and `stroke`, inherited by every element below.
+    Paint,
+    /// The first or the last marker of every shape below.
+    End,
+    /// Markers of every vertex below.
+    Vertex,
+    /// A custom property, or one that cannot be read: it may be used below for anything, as often as `var()` stands
+    /// in the file.
+    Custom,
+}
+
+impl How {
+    fn of(property: &str) -> Self {
+        match property {
+            "fill" | "stroke" => Self::Paint,
+            "marker-start" | "marker-end" => Self::End,
+            "marker" | "marker-mid" => Self::Vertex,
+            "mask" | "mask-image" | "-webkit-mask" | "-webkit-mask-image" | "clip-path" | "-webkit-clip-path" => {
+                Self::Once
+            }
+            _ => Self::Custom,
+        }
+    }
 }
 
 #[derive(Default)]
+struct Flat {
+    drawn: Option<Drawn>,
+    children: Vec<usize>,
+    links: Vec<(How, String)>,
+    /// The same links by index, only those that draw something.
+    targets: Vec<(How, usize)>,
+    /// A shape that can have markers, and its vertices.
+    shape: bool,
+    vertices: usize,
+}
+
+/// What drawing an element costs, each at most one over the limit.
+#[derive(Clone, Copy)]
+struct Cost {
+    elements: usize,
+    shapes: usize,
+    vertices: usize,
+    /// The most paint an element in it has, which a marker can take over (`context-fill`).
+    paint: usize,
+}
+
 struct Graph {
     flat: Vec<Flat>,
     ids: HashMap<String, usize>,
+    /// Animations with their parent: they act on their target.
+    animations: Vec<(usize, Element)>,
+    /// References in sheets, by the elements they are for.
+    sheet: HashMap<Target, Vec<(How, String)>>,
+    sheet_links: usize,
+    /// Vertices any shape may get from a sheet (`d: path(...)`).
+    sheet_vertices: usize,
+    /// An animation changes classes, so every rule may take every element.
+    classes_change: bool,
+    /// How often a custom property may stand in one value.
+    uses: usize,
+    context: bool,
 }
 
 /// One walk: which links it follows, and where it stops counting.
 struct Walk {
     paint: bool,
     limit: usize,
-    stack: HashSet<usize>,
-    memo: HashMap<usize, usize>,
+    steps: usize,
+    /// The place on the path from the root of every element on it.
+    path: HashMap<usize, usize>,
+    memo: HashMap<usize, Cost>,
 }
 
 /// The id a same-document reference names, before percent-decoding.
@@ -69,45 +131,149 @@ fn percent_decode(text: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-fn links(e: &Element) -> Vec<Link> {
-    let mut links = Vec::new();
-    let href = e.get("href").filter(|h| !h.is_empty()).or_else(|| e.get_ns(XLINK, "href")).and_then(fragment);
-    if let Some(id) = href {
-        match e.local.as_str() {
-            "use" => links.push(Link::Copy(id)),
-            "pattern" => links.push(Link::Once(id)),
-            _ => {}
+/// The first link of an element that is not empty, as a browser picks it.
+fn href(e: &Element) -> Option<String> {
+    e.get("href").filter(|h| !h.is_empty()).or_else(|| e.get_ns(XLINK, "href")).and_then(fragment)
+}
+
+/// At most how many vertices path data or a list of points gives: the numbers one vertex takes, by command.
+fn vertices(data: &str) -> usize {
+    let (mut total, mut numbers, mut per_vertex) = (0_usize, 0_usize, 2);
+    let (mut in_number, mut has_dot) = (false, false);
+    let mut last = ' ';
+    for c in data.chars() {
+        let exponent = in_number && matches!(c, 'e' | 'E');
+        if exponent {
+            has_dot = true; // a `.` after an exponent starts a number
+        } else if c.is_ascii_digit() {
+            numbers += usize::from(!in_number);
+            in_number = true;
+        } else if matches!(c, '+' | '-') && in_number && matches!(last, 'e' | 'E') {
+            // the sign of the exponent
+        } else if matches!(c, '+' | '-' | '.') {
+            let inside = in_number && ((c == '.' && !has_dot) || matches!(last, '+' | '-'));
+            numbers += usize::from(!inside);
+            in_number = true;
+            has_dot = c == '.';
+        } else {
+            in_number = false;
+            if c.is_ascii_alphabetic() {
+                total += numbers.div_ceil(per_vertex) + 1;
+                numbers = 0;
+                per_vertex = match c.to_ascii_lowercase() {
+                    'm' | 'l' | 't' => 2,
+                    's' | 'q' => 4,
+                    // the two flags of an arc may be written as one number with the next
+                    'a' => 5,
+                    'c' => 6,
+                    _ => 1,
+                };
+            }
         }
+        if !in_number {
+            has_dot = false;
+        }
+        last = c;
+    }
+    total + numbers.div_ceil(per_vertex)
+}
+
+/// Vertices a style may give a shape with `d: path(...)`, in an estimate that also holds for escapes.
+fn style_vertices(style: &str) -> usize {
+    if style.contains(['(', '\\']) && (style.contains('\\') || style.to_ascii_lowercase().contains("path")) {
+        style.split(|c: char| !c.is_ascii_digit()).filter(|n| !n.is_empty()).count()
+            + style.chars().filter(char::is_ascii_alphabetic).count()
+    } else {
+        0
+    }
+}
+
+fn links(e: &Element) -> Vec<(How, String)> {
+    let mut links = Vec::new();
+    if matches!(e.local.as_str(), "use" | "pattern") {
+        let how = if e.local == "use" { How::Copy } else { How::Once };
+        links.extend(href(e).map(|id| (how, id)));
     }
     for a in e.attrs.iter().filter(|a| a.ns.is_empty() && a.value.contains('(')) {
-        let value = a.value.to_ascii_lowercase();
-        let inherited = match a.local.as_str() {
-            "fill" | "stroke" | "marker-start" | "marker-mid" | "marker-end" => true,
-            // An escape could spell any property.
-            "style" => ["fill", "stroke", "marker", "\\"].iter().any(|p| value.contains(p)),
-            _ => false,
-        };
-        let ids = css::scan(&a.value).refs.into_iter().filter_map(|url| fragment(&url));
-        links.extend(ids.map(|id| if inherited { Link::Each(id) } else { Link::Once(id) }));
+        let decls = css::scan(&a.value).decls;
+        if a.local == "style" {
+            links.extend(decls.iter().flat_map(named));
+        } else {
+            let how = Some(How::of(&a.local)).filter(|how| *how != How::Custom).unwrap_or(How::Once);
+            links.extend(decls.iter().flat_map(|d| &d.refs).filter_map(|url| Some((how, fragment(url)?))));
+        }
     }
     links
 }
 
+/// The references of one declaration.
+fn named(decl: &Decl) -> impl Iterator<Item = (How, String)> {
+    let how = How::of(&decl.property);
+    decl.refs.iter().filter_map(move |url| Some((how, fragment(url)?)))
+}
+
 impl Graph {
+    fn new(root: &Element) -> Result<Self, Refused> {
+        let mut graph = Self {
+            flat: Vec::new(),
+            ids: HashMap::new(),
+            animations: Vec::new(),
+            sheet: HashMap::new(),
+            sheet_links: 0,
+            sheet_vertices: 0,
+            classes_change: false,
+            uses: 2, // a property that cannot be read may be both fill and stroke
+            context: false,
+        };
+        let mut targets = Vec::new();
+        graph.add(root, 0, &mut targets);
+        graph.animate();
+        graph.resolve(&targets)?;
+        Ok(graph)
+    }
+
     /// Comments count as one each.
-    fn add(&mut self, e: &Element) -> usize {
+    fn add(&mut self, e: &Element, parent: usize, targets: &mut Vec<HashSet<Target>>) -> usize {
         let index = self.flat.len();
-        self.flat.push(Flat { drawn: DRAWN.contains(&e.local.as_str()), children: Vec::new(), links: links(e) });
+        let drawn = match e.local.as_str() {
+            "pattern" => Some(Drawn::Pattern),
+            "marker" => Some(Drawn::Marker),
+            "mask" | "clipPath" => Some(Drawn::Cover),
+            _ => None,
+        };
+        let shape =
+            matches!(e.local.as_str(), "path" | "line" | "polyline" | "polygon" | "rect" | "circle" | "ellipse");
+        let points = vertices(e.get("d").or_else(|| e.get("points")).unwrap_or_default());
+        let own = points.max(5) + style_vertices(e.get("style").unwrap_or_default());
+        self.flat.push(Flat {
+            drawn,
+            links: links(e),
+            shape,
+            vertices: if shape { own } else { 0 },
+            ..Flat::default()
+        });
+        targets.push(Target::of(e));
+        for a in e.attrs.iter().filter(|a| a.ns.is_empty()) {
+            self.count_uses(&a.value, a.local == "style");
+        }
+        if e.local == "style" {
+            self.add_sheet(&e.own_text());
+        }
+        if e.get("attributeName").is_some() {
+            let bare = Element { children: Vec::new(), ..e.clone() };
+            self.animations.push((parent, bare));
+        }
         if let Some(id) = e.get("id").filter(|id| !id.is_empty()) {
             self.ids.entry(id.to_owned()).or_insert(index);
         }
         let mut children = Vec::new();
         for child in &e.children {
             match child {
-                Node::Element(c) => children.push(self.add(c)),
+                Node::Element(c) => children.push(self.add(c, index, targets)),
                 Node::Comment(_) => {
                     children.push(self.flat.len());
-                    self.flat.push(Flat { drawn: false, children: Vec::new(), links: Vec::new() });
+                    self.flat.push(Flat::default());
+                    targets.push(HashSet::new());
                 }
                 Node::Text(_) => {}
             }
@@ -116,57 +282,169 @@ impl Graph {
         index
     }
 
+    /// Count the places where a custom property may be put in. One made of others can double at every step, so with
+    /// such a one every count is over the limit.
+    fn count_uses(&mut self, css: &str, declares: bool) {
+        self.context |= css.contains("context-") || css.contains('\\');
+        let lower = css.to_ascii_lowercase();
+        let uses = |text: &str| ["var(", "inherit(", "\\"].iter().map(|name| text.matches(name).count()).sum::<usize>();
+        let count = uses(&lower);
+        self.uses = self.uses.saturating_add(count);
+        if declares
+            && count > 0
+            && css::scan(&lower).decls.iter().any(|d| d.property.starts_with("--") && uses(&d.value) > 0)
+        {
+            self.uses = usize::MAX;
+        }
+    }
+
+    fn add_sheet(&mut self, sheet: &str) {
+        self.count_uses(sheet, true);
+        self.sheet_vertices = self.sheet_vertices.saturating_add(style_vertices(sheet));
+        for decl in css::scan(sheet).decls.iter().filter(|decl| !decl.refs.is_empty()) {
+            for target in decl.targets.iter() {
+                self.sheet_links += decl.refs.len();
+                if self.sheet_links <= WORK_LIMIT {
+                    self.sheet.entry(target.clone()).or_default().extend(named(decl));
+                }
+            }
+        }
+    }
+
+    /// Give what an animation names to the element it changes.
+    fn animate(&mut self) {
+        for (parent, e) in std::mem::take(&mut self.animations) {
+            let target = href(&e).and_then(|id| self.target(&id)).unwrap_or(parent);
+            let name = e.get("attributeName").unwrap_or_default().trim().to_lowercase();
+            self.classes_change |= name == "class" || name == "id";
+            let values = ["from", "to", "by", "values"].iter().filter_map(|part| e.get(part));
+            for value in values.flat_map(|value| value.split(';')) {
+                let refs = css::scan(value).decls.into_iter().flat_map(|decl| decl.refs);
+                let links = refs.filter_map(|url| Some((How::of(&name), fragment(&url)?)));
+                self.flat[target].links.extend(links);
+                if self.flat[target].shape && (name == "d" || name == "points") {
+                    self.flat[target].vertices += vertices(value);
+                }
+            }
+        }
+    }
+
+    /// Find the element behind every link, those of the sheets included.
+    fn resolve(&mut self, targets: &[HashSet<Target>]) -> Result<(), Refused> {
+        let index = |links: &[(How, String)]| -> Vec<(How, usize)> {
+            let found = links.iter().filter_map(|(how, id)| Some((*how, self.target(id)?)));
+            found.filter(|(how, to)| *how == How::Copy || self.flat[*to].drawn.is_some()).collect()
+        };
+        let sheet = self.sheet.iter().map(|(target, links)| (target, index(links)));
+        let sheet: HashMap<_, _> = sheet.filter(|(_, links)| !links.is_empty()).collect();
+        let mut total = self.sheet_links.saturating_sub(WORK_LIMIT).saturating_mul(WORK_LIMIT + 1);
+        let mut found = Vec::with_capacity(self.flat.len());
+        for (flat, own) in self.flat.iter().zip(targets) {
+            let mut links = index(&flat.links);
+            let rules: Vec<_> = if self.classes_change {
+                sheet.values().collect()
+            } else {
+                own.iter().filter_map(|target| sheet.get(target)).collect()
+            };
+            total += links.len() + rules.iter().map(|rule| rule.len()).sum::<usize>();
+            if total > WORK_LIMIT {
+                return Err(Refused(format!(
+                    "over {WORK_LIMIT} references to patterns, masks, clip paths and markers"
+                )));
+            }
+            links.extend(rules.into_iter().flatten());
+            found.push(links);
+        }
+        for (flat, links) in self.flat.iter_mut().zip(found) {
+            flat.targets = links;
+            flat.vertices = flat.vertices.saturating_add(if flat.shape { self.sheet_vertices } else { 0 });
+        }
+        Ok(())
+    }
+
     fn target(&self, id: &str) -> Option<usize> {
         self.ids.get(id).or_else(|| self.ids.get(&percent_decode(id))).copied()
     }
 
-    /// The elements drawn for `key`, at most one over the limit; a cycle counts as over it.
-    fn size(&self, key: usize, walk: &mut Walk) -> usize {
+    /// The cost of drawing `key`, and the highest place on the path that a cycle in it goes back to. A `<use>` cycle
+    /// counts as over the limit; a browser leaves out a pattern, mask, clip path or marker inside itself.
+    fn cost(&self, key: usize, walk: &mut Walk) -> (Cost, usize) {
         let over = walk.limit + 1;
-        if walk.stack.contains(&key) || walk.stack.len() > CHAIN_LIMIT {
-            return over;
+        let endless = Cost { elements: over, shapes: over, vertices: over, paint: over };
+        walk.steps += 1;
+        if walk.path.contains_key(&key) || walk.path.len() > CHAIN_LIMIT || walk.steps > WORK_LIMIT {
+            return (endless, usize::MAX);
         }
         if let Some(&known) = walk.memo.get(&key) {
-            return known;
+            return (known, usize::MAX);
         }
-        walk.stack.insert(key);
+        let place = walk.path.len();
+        walk.path.insert(key, place);
         let flat = &self.flat[key];
-        let mut total: usize = 1;
-        for &child in &flat.children {
-            total = total.saturating_add(self.size(child, walk));
+        let mut back = usize::MAX;
+        let mut sum = Cost { elements: 1, shapes: usize::from(flat.shape), vertices: flat.vertices, paint: 1 };
+        let copies = flat.targets.iter().filter(|(how, _)| *how == How::Copy).map(|(_, to)| to);
+        for &part in flat.children.iter().chain(copies) {
+            let (cost, to) = self.cost(part, walk);
+            back = back.min(to);
+            sum.elements = sum.elements.saturating_add(cost.elements);
+            sum.shapes = sum.shapes.saturating_add(cost.shapes);
+            sum.vertices = sum.vertices.saturating_add(cost.vertices);
+            sum.paint = sum.paint.max(cost.paint);
         }
-        let mut each: usize = 1;
-        for link in &flat.links {
-            let (Link::Copy(id) | Link::Once(id) | Link::Each(id)) = link;
-            let Some(target) = self.target(id) else { continue };
-            let followed = matches!(link, Link::Copy(_)) || (walk.paint && self.flat[target].drawn);
-            if !followed {
+        let (mut paint, mut marks) = (1_usize, 0_usize);
+        for &(how, to) in &flat.targets {
+            let Some(drawn) = self.flat[to].drawn.filter(|_| walk.paint && how != How::Copy) else { continue };
+            let custom = how == How::Custom;
+            let follows = match drawn {
+                Drawn::Pattern => custom || how == How::Paint || how == How::Once,
+                Drawn::Marker => custom || how == How::End || how == How::Vertex,
+                Drawn::Cover => custom || how == How::Once,
+            };
+            if !follows {
                 continue;
             }
-            let size = self.size(target, walk);
-            if matches!(link, Link::Each(_)) {
-                each = each.saturating_add(size);
-            } else {
-                total = total.saturating_add(size);
+            if let Some(&at) = walk.path.get(&to) {
+                back = back.min(at);
+                continue;
+            }
+            let (cost, at) = self.cost(to, walk);
+            back = back.min(at);
+            let elements = cost.elements.saturating_mul(if custom { self.uses } else { 1 });
+            match (drawn, how) {
+                (Drawn::Marker, How::End) => marks = marks.saturating_add(elements.saturating_mul(sum.shapes)),
+                (Drawn::Marker, _) => marks = marks.saturating_add(elements.saturating_mul(sum.vertices)),
+                (_, How::Once) => sum.elements = sum.elements.saturating_add(elements),
+                _ => paint = paint.saturating_add(elements),
             }
         }
-        walk.stack.remove(&key);
-        let capped = total.saturating_mul(each).min(over);
-        walk.memo.insert(key, capped);
-        capped
+        sum.paint = sum.paint.saturating_mul(paint).min(over);
+        let marks = marks.saturating_mul(if self.context { sum.paint } else { paint });
+        sum.elements = sum.elements.saturating_mul(paint).saturating_add(marks).min(over);
+        sum.shapes = sum.shapes.min(over);
+        sum.vertices = sum.vertices.min(over);
+        walk.path.remove(&key);
+        if back >= place {
+            walk.memo.insert(key, sum); // nothing was left out because of where the walk came from
+            back = usize::MAX;
+        }
+        (sum, back)
     }
 
     fn within(&self, paint: bool, limit: usize) -> bool {
-        let mut walk = Walk { paint, limit, stack: HashSet::new(), memo: HashMap::new() };
-        self.size(0, &mut walk) <= limit
+        let mut walk = Walk { paint, limit, steps: 0, path: HashMap::new(), memo: HashMap::new() };
+        self.cost(0, &mut walk).0.elements <= limit
     }
 }
 
-/// Refuse a file whose references expand to over [`USE_LIMIT`] elements, or to over [`PAINT_LIMIT`] drawn ones.
+/// Refuse a file of over [`USE_LIMIT`] elements, one whose `<use>` expands to over that, or one whose patterns, masks,
+/// clip paths and markers expand to over [`PAINT_LIMIT`].
 pub fn check(root: &Element) -> Result<(), Refused> {
-    let mut graph = Graph::default();
-    graph.add(root);
-    if graph.flat.len() > USE_LIMIT || !graph.within(false, USE_LIMIT) {
+    let graph = Graph::new(root)?;
+    if graph.flat.len() > USE_LIMIT {
+        return Err(Refused(format!("holds over {USE_LIMIT} elements")));
+    }
+    if !graph.within(false, USE_LIMIT) {
         return Err(Refused(format!("<use> expands to over {USE_LIMIT} elements")));
     }
     if !graph.within(true, PAINT_LIMIT) {
@@ -177,12 +455,28 @@ pub fn check(root: &Element) -> Result<(), Refused> {
 
 #[cfg(test)]
 mod tests {
-    use super::{fragment, percent_decode};
+    use super::{fragment, percent_decode, vertices};
 
     #[test]
     fn a_fragment_is_read_like_a_url() {
         assert_eq!(fragment(" #\na ").as_deref(), Some("a"));
         assert_eq!(fragment("https://e/#a"), None);
         assert_eq!(percent_decode("%61%4E%zz%é%"), "aN%zz%é%");
+    }
+
+    #[test]
+    fn vertices_are_never_counted_too_low() {
+        for (data, least) in [
+            ("M0 0h1h1h1", 4),
+            ("M0 0h1 1-1-1.5.5.5", 8),
+            ("M0,0 1,1 2,2z", 4),
+            ("M0 0h1e-5-1e+5.5", 4),
+            ("M0 0a1 1 0 0110 5 1 1 0 0110 5", 3),
+            ("0,0 1,1 2,2", 3),
+            ("M0 0h-.5.5+1", 4),
+        ] {
+            let got = vertices(data);
+            assert!((least..=least * 3).contains(&got), "{data}: {got}");
+        }
     }
 }

@@ -80,9 +80,7 @@ struct Patterns {
     css_bad: Regex,
     entity: Regex,
     doctype: Regex,
-    pi: Regex,
-    pi_xml: Regex,
-    number: Regex,
+    declaration: Regex,
 }
 
 #[expect(clippy::expect_used, reason = "constant patterns; every one runs in the unit tests")]
@@ -97,10 +95,11 @@ static PATTERNS: LazyLock<Patterns> = LazyLock::new(|| Patterns {
     css_bad: re(r"(?i)@import|@font-face|expression\s*\(|javascript:|-moz-binding|behavior\s*:"),
     entity: re(r"(?i)<!ENTITY"),
     doctype: re(r"(?i)<!DOCTYPE"),
-    // An instruction ends at the first `?>`; a lone `>` is part of it.
-    pi: re(r"(?is)<\?.*?\?>"),
-    pi_xml: re(r"(?i)\Axml\s"),
-    number: re(r"(?i)\A\s*([+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:e[+-]?[0-9]+)?)\s*(%|[a-z]*)\s*\z"),
+    declaration: re(concat!(
+        r#"\A<\?xml[ \t\r\n]+version[ \t\r\n]*=[ \t\r\n]*(?:"1\.[0-9]+"|'1\.[0-9]+')"#,
+        r#"(?:[ \t\r\n]+encoding[ \t\r\n]*=[ \t\r\n]*(?:"[A-Za-z0-9._-]+"|'[A-Za-z0-9._-]+'))?"#,
+        r#"(?:[ \t\r\n]+standalone[ \t\r\n]*=[ \t\r\n]*(?:"(?:yes|no)"|'(?:yes|no)'))?[ \t\r\n]*\?>"#,
+    )),
 });
 
 /// The first `n` characters (Python's `s[:n]`).
@@ -118,50 +117,38 @@ pub fn has_doctype(text: &str) -> bool {
     PATTERNS.doctype.is_match(text)
 }
 
-/// Every processing instruction except the XML declaration.
+/// Every processing instruction except the XML declaration. One ends at the first `?>`; a lone `>` is part of it.
 pub fn processing_instructions(text: &str) -> Vec<&str> {
     let mut found = Vec::new();
     let mut pos = 0;
-    while let Some(m) = PATTERNS.pi.find_at(text, pos) {
-        if PATTERNS.pi_xml.is_match(&text[m.start() + 2..]) {
-            pos = m.start() + 1; // the declaration: try the next position
+    let mut end = 0; // after a `?>`, kept while it is ahead: every byte is read once
+    while let Some(start) = text[pos..].find("<?").map(|at| pos + at) {
+        if end < start + 4 {
+            let Some(at) = text[start + 2..].find("?>") else { break };
+            end = start + 2 + at + 2;
+        }
+        let instruction = &text[start..end];
+        let name = instruction.get(2..5).is_some_and(|name| name.eq_ignore_ascii_case("xml"));
+        if name && instruction[5..].starts_with(char::is_whitespace) {
+            pos = start + 1; // the declaration: try the next position
         } else {
-            found.push(m.as_str());
-            pos = m.end();
+            found.push(instruction);
+            pos = end;
         }
     }
     found
 }
 
-/// A width or height in px, else 0. Relative units are taken at their usual size: 16 px for `em`, 8 for `ex`, and a
-/// container of 1000 px for `%` and the viewport units.
-pub fn size_px(value: Option<&str>) -> f64 {
-    let Some(value) = value else { return 0.0 };
-    let Some((_, [number, unit])) = PATTERNS.number.captures(value).map(|c| c.extract()) else { return 0.0 };
-    let px = match unit.to_ascii_lowercase().as_str() {
-        "" | "px" => 1.0,
-        "pt" => 96.0 / 72.0,
-        "pc" | "em" | "rem" | "ic" | "lh" | "rlh" => 16.0,
-        "in" => 96.0,
-        "cm" => 96.0 / 2.54,
-        "mm" => 96.0 / 25.4,
-        "q" => 96.0 / 101.6,
-        "ex" | "ch" | "cap" => 8.0,
-        // `%`, `vw`, `dvh`, ... and what a later CSS adds.
-        _ => 10.0,
-    };
-    number.parse::<f64>().map_or(0.0, |n| n * px)
-}
-
-/// The largest width or height a `style` attribute sets, in px.
-pub fn style_size_px(style: &str) -> f64 {
-    let sizes = style.split(';').filter_map(|declaration| {
-        let (name, value) = declaration.split_once(':')?;
-        let name = name.trim().to_ascii_lowercase();
-        matches!(name.as_str(), "width" | "height" | "min-width" | "min-height")
-            .then(|| size_px(value.split('!').next()))
-    });
-    sizes.fold(0.0, f64::max)
+/// The XML declaration, when it is not written as XML 1.0 wants it. HTML ends it at the first `>`, so what follows a
+/// `>` inside it would be shown in a page.
+pub fn malformed_declaration(text: &str) -> Option<&str> {
+    let body = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let named = body.strip_prefix("<?xml").is_some_and(|rest| rest.starts_with(char::is_whitespace));
+    if !named || PATTERNS.declaration.is_match(body) {
+        return None;
+    }
+    let end = body.find("?>").map_or(body.len(), |at| at + 2);
+    Some(&body[..end])
 }
 
 /// Why a comment cannot stay, or None. The HTML parser ends `<!-->` and `<!--->` at once, so what follows would be
@@ -279,6 +266,21 @@ pub fn attr_problem(tag: &str, ns: &str, local: &str, value: &str) -> Option<Str
     remote.or_else(|| value_fetch(local, value)).map(|p| format!("{local} {p}"))
 }
 
+/// Why HTML reads this attribute as something else than XML does, when neither reading is unsafe: `html` has line
+/// breaks and tabs where the parsed value has spaces.
+pub fn reading_problem(ns: &str, local: &str, html: &str) -> Option<String> {
+    let breaks = ['\n', '\t'];
+    let url = html.trim_matches(|c| c <= ' ');
+    let split = match local {
+        "id" | "attributeName" => html.contains(breaks),
+        "href" => url.starts_with('#') && url.contains(breaks),
+        _ if !ns.is_empty() || local.starts_with("data-") || local.starts_with("aria-") => false,
+        "values" => html.split(';').any(|item| css::scan(item).broken),
+        _ => css::scan(html).broken,
+    };
+    split.then(|| format!("{local} has a line break or tab that HTML keeps"))
+}
+
 /// What an attribute value could load when read as CSS. The animation list `values` is split at `;` first, so a quote
 /// or a comment mark in one item does not hide the next.
 fn value_fetch(local: &str, value: &str) -> Option<String> {
@@ -302,7 +304,7 @@ pub fn element_problem(ns: &str, local: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{css_problem, head, processing_instructions, size_px};
+    use super::{css_problem, head, malformed_declaration, processing_instructions};
 
     #[test]
     fn patterns_compile_and_match_like_python() {
@@ -313,9 +315,9 @@ mod tests {
             processing_instructions("<?xml version='1.0'?><?XML-x a?><?xml <?b?>"),
             vec!["<?XML-x a?>", "<?b?>"]
         );
-        assert!((size_px(Some(" 100.5px ")) - 100.5).abs() < f64::EPSILON);
-        assert!(size_px(Some("1.2.3")).abs() < f64::EPSILON);
-        assert!(size_px(Some(".")).abs() < f64::EPSILON);
+        assert_eq!(processing_instructions("<??><?a?><?>?><?"), vec!["<??>", "<?a?>", "<?>?>"]);
+        assert_eq!(malformed_declaration("<?xml version='1.0'?><a/>"), None);
+        assert_eq!(malformed_declaration("<?xml version='1.0>'?><a/>"), Some("<?xml version='1.0>'?>"));
         assert_eq!(head("привіт", 3), "при");
     }
 }

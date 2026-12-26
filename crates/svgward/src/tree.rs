@@ -20,11 +20,15 @@ use crate::rules::{SVG, XLINK, XML};
 pub const DEPTH_LIMIT: usize = 512;
 
 /// One attribute: namespace (empty for none), local name, value.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Attr {
     pub ns: String,
     pub local: String,
     pub value: String,
+    /// The value as HTML reads it, when that differs: a raw line break or tab is a space only in XML.
+    pub html: Option<String>,
+    /// The prefix the name is written with.
+    pub prefix: String,
 }
 
 /// A child of an element.
@@ -42,6 +46,8 @@ pub struct Element {
     pub local: String,
     pub attrs: Vec<Attr>,
     pub children: Vec<Node>,
+    /// The prefix the tag is written with, which HTML reads as part of the name.
+    pub prefix: String,
 }
 
 impl Element {
@@ -85,8 +91,6 @@ pub struct Parsed {
     pub root: Element,
     /// The comments before and after the root.
     pub outer_comments: Vec<String>,
-    /// The namespace prefix the root element is written with.
-    pub prefix: Option<String>,
 }
 
 /// Parse the text into the root element; refuse what does not parse or nests too deep.
@@ -96,13 +100,43 @@ pub fn parse(text: &str) -> Result<Parsed, Refused> {
         .map_err(|err| Refused(format!("does not parse: {err}")))?;
     let node = doc.root_element();
     let outer = doc.root().children().filter(roxmltree::Node::is_comment);
-    let tag = doc.input_text().get(node.range().start + 1..).unwrap_or_default();
-    let name = tag.split(|c: char| c.is_whitespace() || matches!(c, '/' | '>')).next().unwrap_or_default();
     Ok(Parsed {
         outer_comments: outer.map(|c| c.text().unwrap_or_default().to_owned()).collect(),
-        prefix: name.split_once(':').map(|(prefix, _)| prefix.to_owned()),
         root: convert(node, 0)?,
     })
+}
+
+/// The prefix of the name at the start of `text`.
+fn prefix(text: &str) -> String {
+    let name = text.split(|c: char| c.is_whitespace() || matches!(c, '/' | '>' | '=')).next().unwrap_or_default();
+    name.split_once(':').map_or_else(String::new, |(prefix, _)| prefix.to_owned())
+}
+
+/// The value of an attribute as HTML reads it, when that is not how XML does. The numbers HTML reads as another
+/// character are a finding of their own ([`crate::raw`]).
+fn html_value(raw: &str, value: &str) -> Option<String> {
+    if !raw.contains(['\n', '\r', '\t']) {
+        return None;
+    }
+    let raw = raw.replace("\r\n", "\n").replace('\r', "\n");
+    let mut parts = raw.split('&');
+    let mut html = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let (name, rest) = part.split_once(';').unwrap_or((part, ""));
+        let number = name.strip_prefix('#').and_then(|n| {
+            n.strip_prefix(['x', 'X']).map_or_else(|| n.parse().ok(), |hex| u32::from_str_radix(hex, 16).ok())
+        });
+        html.push(match name {
+            "amp" => '&',
+            "lt" => '<',
+            "gt" => '>',
+            "quot" => '"',
+            "apos" => '\'',
+            _ => number.and_then(char::from_u32).unwrap_or(char::REPLACEMENT_CHARACTER),
+        });
+        html.push_str(rest);
+    }
+    (html != value).then_some(html)
 }
 
 fn convert(node: roxmltree::Node<'_, '_>, depth: usize) -> Result<Element, Refused> {
@@ -110,12 +144,16 @@ fn convert(node: roxmltree::Node<'_, '_>, depth: usize) -> Result<Element, Refus
         return Err(Refused(format!("nesting deeper than {DEPTH_LIMIT} elements")));
     }
     let tag = node.tag_name();
+    let input = node.document().input_text();
+    let raw = |range: std::ops::Range<usize>| input.get(range).unwrap_or_default();
     let attrs = node
         .attributes()
         .map(|a| Attr {
             ns: a.namespace().unwrap_or_default().to_owned(),
             local: a.name().to_owned(),
             value: a.value().to_owned(),
+            html: html_value(raw(a.range_value()), a.value()),
+            prefix: prefix(raw(a.range_qname())),
         })
         .collect();
     let mut children: Vec<Node> = Vec::new();
@@ -133,7 +171,13 @@ fn convert(node: roxmltree::Node<'_, '_>, depth: usize) -> Result<Element, Refus
             }
         }
     }
-    Ok(Element { ns: tag.namespace().unwrap_or_default().to_owned(), local: tag.name().to_owned(), attrs, children })
+    Ok(Element {
+        ns: tag.namespace().unwrap_or_default().to_owned(),
+        local: tag.name().to_owned(),
+        attrs,
+        children,
+        prefix: prefix(raw(node.range().start + 1..node.range().end)),
+    })
 }
 
 /// Prefixes as `ElementTree` chose them: registered ones first, `ns0`, `ns1`, ... for the rest in document order.

@@ -10,13 +10,14 @@ use proptest::prelude::*;
 
 const SVG: &str = "http://www.w3.org/2000/svg";
 
-/// One element: namespace, name, sorted attributes, and the sheet when it is a `<style>`.
+/// One element: namespace, name in HTML's terms, sorted attributes, and its own text. The text of a `<title>` or
+/// `<desc>` is left out: it is shown nowhere, and HTML reads a CDATA section in it as a comment.
 type Seen = (String, String, Vec<(String, String)>, String);
 
 fn seen(ns: &str, local: &str, attrs: impl Iterator<Item = (String, String)>, text: String) -> Seen {
     let mut attrs: Vec<_> = attrs.collect();
     attrs.sort();
-    (ns.to_owned(), local.to_owned(), attrs, if local == "style" { text } else { String::new() })
+    (ns.to_owned(), local.to_owned(), attrs, if matches!(local, "title" | "desc") { String::new() } else { text })
 }
 
 fn walk_html(node: &Handle, out: &mut Vec<Seen>) {
@@ -27,6 +28,14 @@ fn walk_html(node: &Handle, out: &mut Vec<Seen>) {
             .filter(|a| !a.name.local.starts_with("xmlns") && &*a.name.ns != "http://www.w3.org/2000/xmlns/")
             .map(|a| (a.name.local.to_string(), a.value.to_string()));
         let children = node.children.borrow();
+        if &*name.local == "body" {
+            // What the page shows beside the drawing: nothing.
+            let shown = children.iter().filter_map(|c| match &c.data {
+                NodeData::Text { contents } => Some(contents.borrow().trim().to_owned()),
+                _ => None,
+            });
+            out.push(seen("", "body", std::iter::empty(), shown.collect()));
+        }
         let text = children.iter().filter_map(|c| match &c.data {
             NodeData::Text { contents } => Some(contents.borrow().to_string()),
             _ => None,
@@ -38,25 +47,34 @@ fn walk_html(node: &Handle, out: &mut Vec<Seen>) {
     }
 }
 
+/// HTML writes the name of a `data-` attribute in lower case.
+fn lower_data(name: String) -> String {
+    if name.starts_with("data-") { name.to_lowercase() } else { name }
+}
+
 /// What a page gets when it holds `text` in its body.
 fn as_html(text: &str) -> Vec<Seen> {
     let page = format!("<!DOCTYPE html><html><head></head><body>{text}</body></html>");
     let dom = html5ever::parse_document(RcDom::default(), html5ever::ParseOpts::default()).one(page);
     let mut out = Vec::new();
     walk_html(&dom.document, &mut out);
-    out.into_iter().filter(|(_, name, ..)| !matches!(name.as_str(), "html" | "head" | "body")).collect()
+    out.into_iter()
+        .filter(|(ns, name, ..)| ns.is_empty() || !matches!(name.as_str(), "html" | "head" | "body"))
+        .collect()
 }
 
 fn as_xml(text: &str) -> Vec<Seen> {
     let doc = roxmltree::Document::parse(text).expect("XML");
-    doc.descendants()
-        .filter(roxmltree::Node::is_element)
-        .map(|e| {
+    let body = seen("", "body", std::iter::empty(), String::new());
+    let elements = doc.descendants().filter(roxmltree::Node::is_element);
+    std::iter::once(body)
+        .chain(elements.map(|e| {
             let tag = e.tag_name();
             let attrs = e.attributes().map(|a| (a.name().to_owned(), a.value().to_owned()));
+            let attrs = attrs.map(|(name, value)| (lower_data(name), value));
             let text = e.children().filter(roxmltree::Node::is_text).filter_map(|c| c.text()).collect();
             seen(tag.namespace().unwrap_or_default(), tag.name(), attrs, text)
-        })
+        }))
         .collect()
 }
 
@@ -67,6 +85,14 @@ fn refused_then_fixed(text: &str) -> String {
     assert_eq!(svgward::inspect(&out), Ok(vec![]), "{out}");
     assert_eq!(as_html(&out), as_xml(&out), "{out}");
     out
+}
+
+fn spaced(seen: Vec<Seen>) -> Vec<Seen> {
+    let spaced = |(ns, name, attrs, text): Seen| {
+        let attrs = attrs.into_iter().map(|(name, value)| (name, value.replace(['\n', '\t'], " ")));
+        (ns, name, attrs.collect(), text)
+    };
+    seen.into_iter().map(spaced).collect()
 }
 
 fn svg(body: &str) -> String {
@@ -148,6 +174,11 @@ fn ordinary_comments_sheets_and_titles_stay_clean() {
     }
 }
 
+/// Attributes without a raw line break in the value must be the same in both; `fix` writes no raw one.
+fn attribute() -> impl Strategy<Value = &'static str> {
+    prop::sample::select(vec!["class", "id", "style", "fill", "data-X", "aria-label", "attributeName"])
+}
+
 /// Text that a parser may read as more than text.
 fn payload() -> impl Strategy<Value = String> {
     let part = prop::sample::select(vec![
@@ -177,6 +208,14 @@ fn payload() -> impl Strategy<Value = String> {
         "'",
         "&",
         "a{fill:red}",
+        "\n",
+        "\t",
+        "\\",
+        "url(#a",
+        "image-set(",
+        "\"//e.example\"",
+        ")",
+        ";",
     ]);
     prop::collection::vec(part, 0..6).prop_map(|parts| parts.concat())
 }
@@ -188,7 +227,12 @@ fn node() -> impl Strategy<Value = String> {
         payload().prop_map(|p| format!("<![CDATA[{p}]]>")),
         payload().prop_map(|p| format!("<?p {p}?>")),
         payload().prop_map(move |p| escaped(&p)),
-        payload().prop_map(move |p| format!("<g class=\"{}\"/>", escaped(&p).replace('"', "&quot;"))),
+        (attribute(), payload())
+            .prop_map(move |(name, p)| format!("<g {name}=\"{}\"/>", escaped(&p).replace('"', "&quot;"))),
+        prop::sample::select(vec!["&#x80;", "&#133;", "&#xA0;", "&#10;", "&#13;"]).prop_map(str::to_owned),
+        Just(format!("<s:g xmlns:s=\"{SVG}\"><![CDATA[x]]></s:g>")),
+        Just("<use xmlns:x=\"http://www.w3.org/1999/xlink\" x:href=\"#a\"/>".to_owned()),
+        Just("<g data-A=\"1\" data-a=\"2\"/>".to_owned()),
         prop::sample::select(vec!["<style/>", "<title/>", "<desc/>", "<b/>", "<image/>"]).prop_map(str::to_owned),
     ];
     leaf.prop_recursive(4, 24, 4, |inner| {
@@ -212,7 +256,8 @@ proptest! {
         let text = format!("{before}{open}{}{close}", body.concat());
         let Ok(findings) = svgward::inspect(&text) else { return Ok(()) };
         if findings.is_empty() {
-            prop_assert_eq!(as_html(&text), as_xml(&text), "check passed:\n{}", text);
+            // A line break that stays is one where a space means the same.
+            prop_assert_eq!(spaced(as_html(&text)), spaced(as_xml(&text)), "check passed:\n{}", text);
         }
         let (out, removed) = svgward::sanitize(&text).expect("inspect accepted it");
         prop_assert_eq!(removed, findings);
