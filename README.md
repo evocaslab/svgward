@@ -15,18 +15,19 @@ Status: beta (0.x, tagged v0.3.0; not published on a package registry).
   metadata; `fix` drops everything outside the allowlist and refuses what cannot be made safe.
 - **Why.** An SVG can carry code. With an allowlist, an unlisted element, attribute or namespace is a finding, so a new
   trick is caught by default.
-- **How.** Install from a clone with `cargo install --locked --path crates/svgward`, then run `svgward check FILE...`
-  (nothing is published on a registry yet).
+- **How.** Build it from a clone (below), then run `svgward check FILE...`.
 
-svgward is the SVG checker and sanitiser of EvoCASLab. The package is `evocaslab-svgward`, the command is `svgward`.
+The package is `evocaslab-svgward`, the command is `svgward`.
 The long form `evocaslab-svgward` is the same command and cannot clash with another tool; scripts, hooks and
 agent skills call it. For the short form where only the long one is on PATH: `alias svgward=evocaslab-svgward`.
 
 ## Quick start
 
-From a clone, with the pinned Rust toolchain (`rust-toolchain.toml`):
+You need `git` and [rustup](https://rustup.rs), which installs the Rust version pinned in `rust-toolchain.toml`:
 
 ```bash
+git clone https://github.com/evocaslab/svgward
+cd svgward
 cargo install --locked --path crates/svgward
 svgward check FILE...   # one line per finding; exit 1 on any finding
 ```
@@ -48,7 +49,8 @@ Planned, not promised; the maintainer decides order and dates.
 - Publishing under the `evocaslab-svgward` package name on the registries (a maintainer decision; nothing is
   published yet).
 - More allowlist coverage as new SVG tricks are found; each rule starts as a case in `tests/golden.json`.
-- Open tasks live in HQ's backlog, and shipped changes in the [changelog](CHANGELOG.md).
+
+Shipped changes are in the [changelog](CHANGELOG.md).
 
 ## Use
 
@@ -130,7 +132,7 @@ and licence checks. Not every line is reviewed by a person. The working rules ar
 
 ## Needs
 
-What this repo needs, by context, is declared in [needs.yaml](needs.yaml) (HQ convention `needs-by-context`).
+What this repo needs, by context, is declared in [needs.yaml](needs.yaml).
 `uvx --from evocaslab-needs==0.1.2 needs check --context develop` checks a machine; the table below is generated.
 
 <!-- needs:begin -->
