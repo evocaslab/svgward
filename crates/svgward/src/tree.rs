@@ -80,12 +80,29 @@ impl Element {
     }
 }
 
+/// A parsed file: the root element, and what the tree does not keep.
+pub struct Parsed {
+    pub root: Element,
+    /// The comments before and after the root.
+    pub outer_comments: Vec<String>,
+    /// The namespace prefix the root element is written with.
+    pub prefix: Option<String>,
+}
+
 /// Parse the text into the root element; refuse what does not parse or nests too deep.
-pub fn parse(text: &str) -> Result<Element, Refused> {
+pub fn parse(text: &str) -> Result<Parsed, Refused> {
     let options = roxmltree::ParsingOptions { allow_dtd: true, ..roxmltree::ParsingOptions::default() };
     let doc = roxmltree::Document::parse_with_options(text, options)
         .map_err(|err| Refused(format!("does not parse: {err}")))?;
-    convert(doc.root_element(), 0)
+    let node = doc.root_element();
+    let outer = doc.root().children().filter(roxmltree::Node::is_comment);
+    let tag = doc.input_text().get(node.range().start + 1..).unwrap_or_default();
+    let name = tag.split(|c: char| c.is_whitespace() || matches!(c, '/' | '>')).next().unwrap_or_default();
+    Ok(Parsed {
+        outer_comments: outer.map(|c| c.text().unwrap_or_default().to_owned()).collect(),
+        prefix: name.split_once(':').map(|(prefix, _)| prefix.to_owned()),
+        root: convert(node, 0)?,
+    })
 }
 
 fn convert(node: roxmltree::Node<'_, '_>, depth: usize) -> Result<Element, Refused> {

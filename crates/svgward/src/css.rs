@@ -51,6 +51,8 @@ pub struct Scan {
     pub uncommented: String,
     /// The first thing that could load a resource from outside the file.
     pub fetch: Option<String>,
+    /// Every `#id` a loader names, escapes replaced.
+    pub refs: Vec<String>,
 }
 
 #[derive(Clone, Copy)]
@@ -74,6 +76,7 @@ struct Reader {
     open: Vec<Block>,
     loaders: usize,
     fetch: Option<String>,
+    refs: Vec<String>,
 }
 
 const fn is_space(c: char) -> bool {
@@ -199,7 +202,12 @@ impl Reader {
 
     fn text(&mut self, value: &str) {
         let in_media_type = self.open.last().is_some_and(|b| matches!(b.kind, Kind::MediaType));
-        if self.loaders > 0 && !in_media_type && !local_ref(value) {
+        if self.loaders == 0 || in_media_type {
+            return;
+        }
+        if local_ref(value) {
+            self.refs.push(value.to_owned());
+        } else {
             let problem = format!("{}({})", self.loader(), head(value, 60));
             self.found(|| problem);
         }
@@ -215,6 +223,8 @@ impl Reader {
                 let (value, good) = self.url();
                 if !good || !local_ref(&value) {
                     self.found(|| format!("url({})", head(&value, 60)));
+                } else {
+                    self.refs.push(value);
                 }
                 return;
             }
@@ -293,7 +303,7 @@ impl Reader {
 /// Read a style sheet, a declaration list or an attribute value.
 pub fn scan(source: &str) -> Scan {
     let chars = source.replace("\r\n", "\n").replace(['\r', '\u{c}'], "\n").replace('\0', "\u{fffd}").chars().collect();
-    let mut reader = Reader { chars, pos: 0, open: Vec::new(), loaders: 0, fetch: None };
+    let mut reader = Reader { chars, pos: 0, open: Vec::new(), loaders: 0, fetch: None, refs: Vec::new() };
     let mut uncommented = String::with_capacity(source.len());
     while reader.pos < reader.chars.len() {
         let start = reader.pos;
@@ -301,7 +311,7 @@ pub fn scan(source: &str) -> Scan {
             uncommented.extend(&reader.chars[start..reader.pos]);
         }
     }
-    Scan { uncommented, fetch: reader.fetch }
+    Scan { uncommented, fetch: reader.fetch, refs: reader.refs }
 }
 
 #[cfg(test)]

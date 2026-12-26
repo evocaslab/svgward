@@ -4,8 +4,12 @@
 //! Allowlist, not denylist: an element, attribute or namespace that is not listed is a finding and `fix` drops it.
 //! Links (href, xlink:href, url(...)) may point only inside the file (`#id`); `<a>` may also link to http(s) or
 //! mailto, `<image>` may embed a data: PNG, JPEG, GIF or WebP. CSS may not @import, load url()s outside the file, or
-//! declare @font-face. A DOCTYPE with entities (XXE, billion laughs), a `<use>` expansion over [`USE_LIMIT`], a size
-//! over [`SIZE_LIMIT`] px, nesting over [`DEPTH_LIMIT`] or a file that does not parse is refused.
+//! declare @font-face. A DOCTYPE with entities (XXE, billion laughs), a `<use>` expansion over [`USE_LIMIT`], nested
+//! patterns, masks, clip paths and markers over [`PAINT_LIMIT`], a size over [`SIZE_LIMIT`] px, nesting over
+//! [`DEPTH_LIMIT`] or a file that does not parse is refused.
+//!
+//! A clean file gives the same elements and style sheets when a page inlines it, where the HTML parser reads it
+//! (`crates/svgward/tests/inline.rs`): what the two parsers read differently is a finding.
 //!
 //! The behaviour spec is `tests/golden.json`: findings, statuses and output for every corpus entry
 //! (`crates/svgward/tests/golden.rs`). The crate makes no network call.
@@ -13,6 +17,7 @@
 #[cfg(feature = "cli")]
 mod config;
 mod css;
+mod expand;
 mod motion;
 mod profile;
 mod pyrepr;
@@ -20,7 +25,6 @@ mod rules;
 mod theme;
 mod tree;
 
-use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 #[cfg(feature = "cli")]
@@ -30,11 +34,13 @@ pub use pyrepr::{list_repr, str_repr};
 pub use theme::{ThemeMode, ThemeResult, recolour};
 pub use tree::DEPTH_LIMIT;
 
-use rules::{SVG, XLINK};
-use tree::{Element, Node};
+use rules::SVG;
+use tree::{Element, Node, Parsed};
 
 /// Elements after expanding every `<use>`.
 pub const USE_LIMIT: usize = 10_000;
+/// Elements drawn once patterns, masks, clip paths and markers are counted for every element that names them.
+pub const PAINT_LIMIT: usize = 1_000_000;
 /// Width or height in px, the common canvas maximum.
 pub const SIZE_LIMIT: f64 = 16_384.0;
 
@@ -50,79 +56,16 @@ impl fmt::Display for Refused {
 
 impl std::error::Error for Refused {}
 
-fn parse(text: &str) -> Result<Element, Refused> {
+fn parse(text: &str) -> Result<Parsed, Refused> {
     if rules::has_entity(text) {
         return Err(Refused("entity declaration (XXE or entity expansion)".to_owned()));
     }
-    let root = tree::parse(text)?;
+    let parsed = tree::parse(text)?;
+    let root = &parsed.root;
     if root.ns != SVG || root.local != "svg" {
         return Err(Refused(format!("root is {}, not an SVG <svg>", root.clark())));
     }
-    Ok(root)
-}
-
-/// Element count after expanding every `<use>`; a cycle counts as over the limit. The same walk, memo and cycle rule
-/// as the Python version, over a flat copy of the tree (comments count as one each, as they did there).
-fn expanded(root: &Element) -> usize {
-    struct Flat {
-        children: Vec<usize>,
-        use_ref: Option<String>,
-    }
-    fn flatten(e: &Element, flat: &mut Vec<Flat>, ids: &mut HashMap<String, usize>) -> usize {
-        let index = flat.len();
-        let use_ref = (e.local == "use").then(|| {
-            let href = e.get("href").filter(|h| !h.is_empty()).or_else(|| e.get_ns(XLINK, "href"));
-            href.unwrap_or_default().trim().to_owned()
-        });
-        flat.push(Flat { children: Vec::new(), use_ref });
-        if let Some(id) = e.get("id").filter(|id| !id.is_empty()) {
-            ids.insert(id.to_owned(), index);
-        }
-        let mut children = Vec::new();
-        for child in &e.children {
-            match child {
-                Node::Element(c) => children.push(flatten(c, flat, ids)),
-                Node::Comment(_) => {
-                    children.push(flat.len());
-                    flat.push(Flat { children: Vec::new(), use_ref: None });
-                }
-                Node::Text(_) => {}
-            }
-        }
-        flat[index].children = children;
-        index
-    }
-    fn size(
-        key: usize,
-        flat: &[Flat],
-        ids: &HashMap<String, usize>,
-        stack: &mut HashSet<usize>,
-        memo: &mut HashMap<usize, usize>,
-    ) -> usize {
-        if stack.contains(&key) {
-            return USE_LIMIT + 1;
-        }
-        if let Some(&known) = memo.get(&key) {
-            return known;
-        }
-        stack.insert(key);
-        let mut total: usize = 1;
-        for &child in &flat[key].children {
-            total = total.saturating_add(size(child, flat, ids, stack, memo));
-        }
-        if let Some(target) = flat[key].use_ref.as_deref().and_then(|r| r.strip_prefix('#')).and_then(|id| ids.get(id))
-        {
-            total = total.saturating_add(size(*target, flat, ids, stack, memo));
-        }
-        stack.remove(&key);
-        let capped = total.min(USE_LIMIT + 1);
-        memo.insert(key, capped);
-        capped
-    }
-    let mut flat = Vec::new();
-    let mut ids = HashMap::new();
-    let top = flatten(root, &mut flat, &mut ids);
-    size(top, &flat, &ids, &mut HashSet::new(), &mut HashMap::new())
+    Ok(parsed)
 }
 
 /// Why a `<style>` element is unsafe. Its sheet is all its own text, so it may hold no element: removing one later
@@ -137,15 +80,35 @@ fn style_problem(style: &Element) -> Option<String> {
 /// `allow_script` keeps a `<script>` element (its attributes are still checked); only a profile check asks for it,
 /// never [`sanitize`].
 fn walk(parent: &mut Element, findings: &mut Vec<String>, allow_script: bool) {
+    // HTML reads the children of an SVG <title> or <desc> as HTML elements, with other rules for their content.
+    let text_only = matches!(parent.local.as_str(), "title" | "desc").then(|| parent.local.clone());
+    let in_style = parent.local == "style";
     let mut i = 0;
     while i < parent.children.len() {
-        let Node::Element(child) = &mut parent.children[i] else {
-            i += 1;
-            continue;
+        let child = match &mut parent.children[i] {
+            Node::Element(child) => child,
+            Node::Comment(comment) => {
+                if let Some(problem) = rules::comment_problem(comment, in_style) {
+                    findings.push(problem);
+                    parent.children.remove(i); // the text after it stays
+                } else {
+                    i += 1;
+                }
+                continue;
+            }
+            Node::Text(_) => {
+                i += 1;
+                continue;
+            }
         };
         let local = child.local.clone();
         let kept_script = allow_script && child.ns == SVG && local == "script";
         let mut problem = if kept_script { None } else { rules::element_problem(&child.ns, &local) };
+        if problem.is_none()
+            && let Some(text_only) = &text_only
+        {
+            problem = Some(format!("<{text_only}> has a child element <{local}>"));
+        }
         if problem.is_none() && local == "style" {
             problem = style_problem(child).map(|p| format!("<style> {p}"));
         }
@@ -202,7 +165,7 @@ fn inspect_tree(text: &str) -> Result<(Vec<String>, Element), Refused> {
 
 fn inspect_tree_allowing(text: &str, allow_script: bool) -> Result<(Vec<String>, Element), Refused> {
     declared_encoding(text)?;
-    let mut root = parse(text)?;
+    let Parsed { mut root, outer_comments, prefix } = parse(text)?;
     let mut findings = Vec::new();
     if rules::has_doctype(text) {
         findings.push("doctype".to_owned());
@@ -210,14 +173,17 @@ fn inspect_tree_allowing(text: &str, allow_script: bool) -> Result<(Vec<String>,
     for pi in rules::processing_instructions(text) {
         findings.push(format!("processing instruction {}", rules::head(pi, 60)));
     }
+    findings.extend(outer_comments.iter().filter_map(|comment| rules::comment_problem(comment, false)));
+    if let Some(prefix) = prefix {
+        findings.push(format!("prefix on the root <{}:svg>", rules::head(&prefix, 40)));
+    }
     let (width, height) = (root.get("width"), root.get("height"));
-    if rules::size_px(width).max(rules::size_px(height)) > SIZE_LIMIT {
+    let styled = rules::style_size_px(root.get("style").unwrap_or_default());
+    if rules::size_px(width).max(rules::size_px(height)).max(styled) > SIZE_LIMIT {
         let show = |v: Option<&str>| v.unwrap_or("None").to_owned();
         return Err(Refused(format!("size over {SIZE_LIMIT} px ({} x {})", show(width), show(height))));
     }
-    if expanded(&root) > USE_LIMIT {
-        return Err(Refused(format!("<use> expands to over {USE_LIMIT} elements")));
-    }
+    expand::check(&root)?;
     check_attrs(&mut root, &mut findings);
     walk(&mut root, &mut findings, allow_script);
     Ok((findings, root))

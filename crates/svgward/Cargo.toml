@@ -53,5 +53,8 @@ default = ["cli"]
 cli = ["dep:clap", "dep:shlex", "dep:toml"]
 
 [dev-dependencies]
+# How a page reads an inlined SVG (tests/inline.rs).
+html5ever = "=0.40.1"
+markup5ever_rcdom = "=0.40.1"
 proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
 tempfile = "=3.27.0"

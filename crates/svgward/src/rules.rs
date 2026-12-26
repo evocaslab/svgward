@@ -100,7 +100,7 @@ static PATTERNS: LazyLock<Patterns> = LazyLock::new(|| Patterns {
     // An instruction ends at the first `?>`; a lone `>` is part of it.
     pi: re(r"(?is)<\?.*?\?>"),
     pi_xml: re(r"(?i)\Axml\s"),
-    number: re(r"\A\s*([0-9.]+)\s*(px)?\s*\z"),
+    number: re(r"(?i)\A\s*([+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:e[+-]?[0-9]+)?)\s*(%|[a-z]*)\s*\z"),
 });
 
 /// The first `n` characters (Python's `s[:n]`).
@@ -133,17 +133,43 @@ pub fn processing_instructions(text: &str) -> Vec<&str> {
     found
 }
 
-/// A width or height in px (a bare number or `Npx`), else 0.
+/// A width or height in px, else 0. Relative units are taken at their usual size: 16 px for `em`, 8 for `ex`, and a
+/// container of 1000 px for `%` and the viewport units.
 pub fn size_px(value: Option<&str>) -> f64 {
     let Some(value) = value else { return 0.0 };
-    PATTERNS
-        .number
-        .captures(value)
-        .and_then(|c| c.get(1))
-        .map(|m| m.as_str())
-        .filter(|n| n.matches('.').count() <= 1)
-        .and_then(|n| n.parse::<f64>().ok())
-        .unwrap_or(0.0)
+    let Some((_, [number, unit])) = PATTERNS.number.captures(value).map(|c| c.extract()) else { return 0.0 };
+    let px = match unit.to_ascii_lowercase().as_str() {
+        "" | "px" => 1.0,
+        "pt" => 96.0 / 72.0,
+        "pc" | "em" | "rem" | "ic" | "lh" | "rlh" => 16.0,
+        "in" => 96.0,
+        "cm" => 96.0 / 2.54,
+        "mm" => 96.0 / 25.4,
+        "q" => 96.0 / 101.6,
+        "ex" | "ch" | "cap" => 8.0,
+        // `%`, `vw`, `dvh`, ... and what a later CSS adds.
+        _ => 10.0,
+    };
+    number.parse::<f64>().map_or(0.0, |n| n * px)
+}
+
+/// The largest width or height a `style` attribute sets, in px.
+pub fn style_size_px(style: &str) -> f64 {
+    let sizes = style.split(';').filter_map(|declaration| {
+        let (name, value) = declaration.split_once(':')?;
+        let name = name.trim().to_ascii_lowercase();
+        matches!(name.as_str(), "width" | "height" | "min-width" | "min-height")
+            .then(|| size_px(value.split('!').next()))
+    });
+    sizes.fold(0.0, f64::max)
+}
+
+/// Why a comment cannot stay, or None. The HTML parser ends `<!-->` and `<!--->` at once, so what follows would be
+/// markup in a page; a sheet read as raw text ends at `</`; and the doctype and instruction checks read the whole text.
+pub fn comment_problem(comment: &str, in_style: bool) -> Option<String> {
+    let ends_early = comment.starts_with('>') || comment.starts_with("->");
+    let bad = ends_early || comment.contains("<?") || has_doctype(comment) || (in_style && comment.contains("</"));
+    bad.then(|| format!("comment {}", str_repr(head(comment, 60))))
 }
 
 /// A URL as a browser reads it: control characters and whitespace removed, lower case.
@@ -188,6 +214,9 @@ fn url_args(text: &str) -> impl Iterator<Item = &str> {
 /// Two readings, either one is enough: the patterns over the decoded text (which also see inside strings) and the
 /// tokens of [`css::scan`].
 pub fn css_problem(text: &str) -> Option<String> {
+    if text.contains("</") {
+        return Some("holds an end tag (</)".to_owned()); // the end of the sheet, where it is read as raw text
+    }
     let scan = css::scan(text);
     let decoded = unescape(&scan.uncommented);
     if let Some(bad) = PATTERNS.css_bad.find(&decoded) {

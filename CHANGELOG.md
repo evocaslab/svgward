@@ -10,6 +10,18 @@ All notable changes to svgward. The format follows Keep a Changelog; versions fo
 - `check --profile logo|icon|illustration|diagram|upload|animated` (and `--served-as-image`) adds the rules of the
   SVG's class; `svgward.toml` picks profiles by path glob (docs/profiles.md). Without either, `check` is unchanged.
 
+### Security
+
+- `check` now reports, and `fix` removes, what an XML parser and the HTML parser of a page read differently: a comment
+  that starts with `>` or `->`, `</` inside a style sheet, an element inside `<title>` or `<desc>`, and a namespace
+  prefix on the root (`<svg:svg>`, which `fix` rewrites as `<svg>`). Check and fix files again that a page inlines.
+- A comment that holds `<?` or a doctype is a finding and `fix` drops it; before, `fix` could write a file that
+  `check` did not pass.
+- The `<use>` limit follows the first element with an id and percent-encoded fragments. Nested patterns, masks, clip
+  paths and markers have a limit of their own (1,000,000 drawn elements), and a file of over 10,000 elements or a very
+  long chain of references is refused instead of overflowing the stack.
+- The size limit reads every CSS unit, exponents and the root's `style`; before, only plain numbers and `px`.
+
 ## [0.3.0] - 2026-12-23
 
 ### Added

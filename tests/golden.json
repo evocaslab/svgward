@@ -364,12 +364,14 @@
       "check": {
         "status": "findings",
         "findings": [
+          "prefix on the root <svg:svg>",
           "<rect> handler onmouseover"
         ]
       },
       "fix": {
         "status": "fixed",
         "removed": [
+          "prefix on the root <svg:svg>",
           "<rect> handler onmouseover"
         ],
         "output": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"9\" height=\"9\" /></svg>",
@@ -1260,6 +1262,200 @@
         "removed": [],
         "output": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><rect width=\"64\" height=\"64\" fill=\"#ffffff\" /><path d=\"M8 8h48v48H8z\" fill=\"currentColor\" /></svg>",
         "error": null
+      }
+    },
+    {
+      "name": "attack:comment-ends-early",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\"><!--><b title='alert'/>--><g/></svg>",
+      "check": {
+        "status": "findings",
+        "findings": [
+          "comment \"><b title='alert'/>\""
+        ]
+      },
+      "fix": {
+        "status": "fixed",
+        "removed": [
+          "comment \"><b title='alert'/>\""
+        ],
+        "output": "<svg xmlns=\"http://www.w3.org/2000/svg\"><g /></svg>",
+        "error": null
+      }
+    },
+    {
+      "name": "attack:comment-ends-early-dash",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\"><g/><!---><b title='alert'/>--></svg>",
+      "check": {
+        "status": "findings",
+        "findings": [
+          "comment \"-><b title='alert'/>\""
+        ]
+      },
+      "fix": {
+        "status": "fixed",
+        "removed": [
+          "comment \"-><b title='alert'/>\""
+        ],
+        "output": "<svg xmlns=\"http://www.w3.org/2000/svg\"><g /></svg>",
+        "error": null
+      }
+    },
+    {
+      "name": "attack:comment-before-root",
+      "input": "<!--><b title='alert'/>--><svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+      "check": {
+        "status": "findings",
+        "findings": [
+          "comment \"><b title='alert'/>\""
+        ]
+      },
+      "fix": {
+        "status": "fixed",
+        "removed": [
+          "comment \"><b title='alert'/>\""
+        ],
+        "output": "<svg xmlns=\"http://www.w3.org/2000/svg\" />",
+        "error": null
+      }
+    },
+    {
+      "name": "attack:style-end-tag-in-cdata",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\"><style><![CDATA[/* </style><b title='alert'/> */]]></style></svg>",
+      "check": {
+        "status": "findings",
+        "findings": [
+          "<style> holds an end tag (</)"
+        ]
+      },
+      "fix": {
+        "status": "fixed",
+        "removed": [
+          "<style> holds an end tag (</)"
+        ],
+        "output": "<svg xmlns=\"http://www.w3.org/2000/svg\" />",
+        "error": null
+      }
+    },
+    {
+      "name": "attack:style-end-tag-in-comment",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\"><style><!-- </style><b title='alert'/> --></style></svg>",
+      "check": {
+        "status": "findings",
+        "findings": [
+          "comment \" </style><b title='alert'/> \""
+        ]
+      },
+      "fix": {
+        "status": "fixed",
+        "removed": [
+          "comment \" </style><b title='alert'/> \""
+        ],
+        "output": "<svg xmlns=\"http://www.w3.org/2000/svg\"><style /></svg>",
+        "error": null
+      }
+    },
+    {
+      "name": "attack:desc-with-markup",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\"><desc><a><![CDATA[x><b title='alert'/>]]></a></desc></svg>",
+      "check": {
+        "status": "findings",
+        "findings": [
+          "<desc> has a child element <a>"
+        ]
+      },
+      "fix": {
+        "status": "fixed",
+        "removed": [
+          "<desc> has a child element <a>"
+        ],
+        "output": "<svg xmlns=\"http://www.w3.org/2000/svg\"><desc /></svg>",
+        "error": null
+      }
+    },
+    {
+      "name": "attack:prefixed-root-cdata",
+      "input": "<s:svg xmlns:s=\"http://www.w3.org/2000/svg\"><s:title><![CDATA[x]]></s:title><s:g onclick='alert(1)'/></s:svg>",
+      "check": {
+        "status": "findings",
+        "findings": [
+          "prefix on the root <s:svg>",
+          "<g> handler onclick"
+        ]
+      },
+      "fix": {
+        "status": "fixed",
+        "removed": [
+          "prefix on the root <s:svg>",
+          "<g> handler onclick"
+        ],
+        "output": "<svg xmlns=\"http://www.w3.org/2000/svg\"><title>x</title><g /></svg>",
+        "error": null
+      }
+    },
+    {
+      "name": "parity:commented-out-markup",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\"><!-- <rect width=\"1\"/> --><g/></svg>",
+      "check": {
+        "status": "clean",
+        "findings": []
+      },
+      "fix": {
+        "status": "clean",
+        "removed": [],
+        "output": "<svg xmlns=\"http://www.w3.org/2000/svg\"><!-- <rect width=\"1\"/> --><g /></svg>",
+        "error": null
+      }
+    },
+    {
+      "name": "parity:comment-with-instruction",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\">a<!-- <?x ?> -->b</svg>",
+      "check": {
+        "status": "findings",
+        "findings": [
+          "processing instruction <?x ?>",
+          "comment ' <?x ?> '"
+        ]
+      },
+      "fix": {
+        "status": "fixed",
+        "removed": [
+          "processing instruction <?x ?>",
+          "comment ' <?x ?> '"
+        ],
+        "output": "<svg xmlns=\"http://www.w3.org/2000/svg\">ab</svg>",
+        "error": null
+      }
+    },
+    {
+      "name": "dos:pattern-bomb",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\"><pattern id='a0'><rect/></pattern><pattern id='a1'><rect fill='url(#a0)'/><rect fill='url(#a0)'/><rect fill='url(#a0)'/><rect fill='url(#a0)'/><rect fill='url(#a0)'/><rect fill='url(#a0)'/><rect fill='url(#a0)'/><rect fill='url(#a0)'/><rect fill='url(#a0)'/><rect fill='url(#a0)'/></pattern><pattern id='a2'><rect fill='url(#a1)'/><rect fill='url(#a1)'/><rect fill='url(#a1)'/><rect fill='url(#a1)'/><rect fill='url(#a1)'/><rect fill='url(#a1)'/><rect fill='url(#a1)'/><rect fill='url(#a1)'/><rect fill='url(#a1)'/><rect fill='url(#a1)'/></pattern><pattern id='a3'><rect fill='url(#a2)'/><rect fill='url(#a2)'/><rect fill='url(#a2)'/><rect fill='url(#a2)'/><rect fill='url(#a2)'/><rect fill='url(#a2)'/><rect fill='url(#a2)'/><rect fill='url(#a2)'/><rect fill='url(#a2)'/><rect fill='url(#a2)'/></pattern><pattern id='a4'><rect fill='url(#a3)'/><rect fill='url(#a3)'/><rect fill='url(#a3)'/><rect fill='url(#a3)'/><rect fill='url(#a3)'/><rect fill='url(#a3)'/><rect fill='url(#a3)'/><rect fill='url(#a3)'/><rect fill='url(#a3)'/><rect fill='url(#a3)'/></pattern><pattern id='a5'><rect fill='url(#a4)'/><rect fill='url(#a4)'/><rect fill='url(#a4)'/><rect fill='url(#a4)'/><rect fill='url(#a4)'/><rect fill='url(#a4)'/><rect fill='url(#a4)'/><rect fill='url(#a4)'/><rect fill='url(#a4)'/><rect fill='url(#a4)'/></pattern><pattern id='a6'><rect fill='url(#a5)'/><rect fill='url(#a5)'/><rect fill='url(#a5)'/><rect fill='url(#a5)'/><rect fill='url(#a5)'/><rect fill='url(#a5)'/><rect fill='url(#a5)'/><rect fill='url(#a5)'/><rect fill='url(#a5)'/><rect fill='url(#a5)'/></pattern><pattern id='a7'><rect fill='url(#a6)'/><rect fill='url(#a6)'/><rect fill='url(#a6)'/><rect fill='url(#a6)'/><rect fill='url(#a6)'/><rect fill='url(#a6)'/><rect fill='url(#a6)'/><rect fill='url(#a6)'/><rect fill='url(#a6)'/><rect fill='url(#a6)'/></pattern><rect fill='url(#a7)'/></svg>",
+      "check": {
+        "status": "refused",
+        "findings": [
+          "refused: patterns, masks, clip paths and markers expand to over 1000000 elements"
+        ]
+      },
+      "fix": {
+        "status": "refused",
+        "removed": [],
+        "output": null,
+        "error": "patterns, masks, clip paths and markers expand to over 1000000 elements"
+      }
+    },
+    {
+      "name": "dos:huge-size-exponent",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" width='1e9' height='99999cm'/>",
+      "check": {
+        "status": "refused",
+        "findings": [
+          "refused: size over 16384 px (1e9 x 99999cm)"
+        ]
+      },
+      "fix": {
+        "status": "refused",
+        "removed": [],
+        "output": null,
+        "error": "size over 16384 px (1e9 x 99999cm)"
       }
     }
   ]
