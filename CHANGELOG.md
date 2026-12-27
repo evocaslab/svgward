@@ -14,6 +14,8 @@ All notable changes to svgward. The format follows Keep a Changelog; versions fo
 
 - `fix` and `theme` could leave a file half written when the write was stopped or failed (a full disk). They now write
   beside the old file and rename into place.
+- A linked SVG stays a link. A failed `fix --optimize` leaves the file as it was: svgo works on a copy.
+- A folder that is not writable is named in the error, with what to do.
 
 ## [0.3.0] - 2026-12-23
 
