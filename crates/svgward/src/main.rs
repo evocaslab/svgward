@@ -368,25 +368,97 @@ fn check(files: &[PathBuf], how: &Checking, as_json: bool, out: &mut impl std::i
     Ok(bad == 0)
 }
 
-fn optimize(path: &Path, svgo: &str) -> Result<(), Refused> {
+/// Run svgo over `input` in a new copy beside `target`, check what it wrote and return it. `target` is not touched and
+/// the copy is removed, whatever happens.
+fn optimize(target: &Path, input: &[u8], svgo: &str) -> Result<Vec<u8>, Refused> {
     let mut words = shlex::split(svgo).ok_or_else(|| Refused(format!("svgo failed: cannot split {svgo:?}")))?;
     if words.is_empty() {
         return Err(Refused("svgo failed: empty command".to_owned()));
     }
     let program = words.remove(0);
+    let unwritable = |err: std::io::Error| Refused(format!("unwritable: {err}"));
+    let copy = beside(target, "svgo.svg").map_err(unwritable)?;
+    let file = create_new(&copy).map_err(unwritable)?;
+    let done = fill(file, input, None).map_err(unwritable).and_then(|()| run_svgo(&program, &words, &copy));
+    let _ = std::fs::remove_file(&copy); // the result of the run is the one to report
+    done
+}
+
+/// `program words... copy -o copy`, then the second check of what is in `copy`.
+fn run_svgo(program: &str, words: &[String], copy: &Path) -> Result<Vec<u8>, Refused> {
     let done = Command::new(program)
         .args(words)
-        .arg(path)
+        .arg(copy)
         .arg("-o")
-        .arg(path)
+        .arg(copy)
         .output()
         .map_err(|err| Refused(format!("svgo failed: {err}")))?;
-    if done.status.success() {
-        return Ok(());
+    if !done.status.success() {
+        let stderr = String::from_utf8_lossy(&done.stderr);
+        let stderr: String = stderr.trim().chars().take(200).collect();
+        return Err(Refused(format!("svgo failed: {stderr}")));
     }
-    let stderr = String::from_utf8_lossy(&done.stderr);
-    let stderr: String = stderr.trim().chars().take(200).collect();
-    Err(Refused(format!("svgo failed: {stderr}")))
+    let after = inspect(&read(copy)?)?;
+    if !after.is_empty() {
+        return Err(Refused(format!("svgo output has findings: {}", list_repr(&after))));
+    }
+    std::fs::read(copy).map_err(|err| Refused(format!("unreadable: {}", os_error(&err, copy))))
+}
+
+/// A name for a temporary file in the folder of `target`.
+fn beside(target: &Path, suffix: &str) -> std::io::Result<PathBuf> {
+    let Some(file_name) = target.file_name() else { return Err(std::io::ErrorKind::InvalidInput.into()) };
+    let mut name = std::ffi::OsString::from(".");
+    name.push(file_name);
+    name.push(format!(".{}.{suffix}", std::process::id()));
+    Ok(target.with_file_name(name))
+}
+
+/// Create `file`, which must not exist. A folder that refuses it is named, with what to do.
+fn create_new(file: &Path) -> std::io::Result<std::fs::File> {
+    std::fs::File::options().write(true).create_new(true).open(file).map_err(|err| {
+        if err.kind() != std::io::ErrorKind::PermissionDenied {
+            return err;
+        }
+        let folder = file.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or_else(|| Path::new("."));
+        let message = format!(
+            "cannot create a file in the folder {}: make it writable, or write elsewhere with --out",
+            folder.display()
+        );
+        std::io::Error::new(err.kind(), message)
+    })
+}
+
+/// Write `content` to `target` through a new file beside it and a rename, so a write that fails or is stopped leaves
+/// the old file whole. A link stays a link: the file it names is replaced. A device, a pipe, a dangling link or a
+/// read-only file is written to directly.
+fn write_file(target: &Path, content: &[u8]) -> std::io::Result<()> {
+    let real = match target.canonicalize() {
+        Ok(real) => real,
+        Err(err) if err.kind() != std::io::ErrorKind::NotFound => return Err(err),
+        Err(_) if target.is_symlink() => return std::fs::write(target, content),
+        Err(_) => target.to_path_buf(),
+    };
+    let old = std::fs::metadata(&real).ok();
+    if old.as_ref().is_some_and(|meta| !meta.is_file() || meta.permissions().readonly()) {
+        return std::fs::write(&real, content);
+    }
+    let tmp = beside(&real, "tmp")?;
+    let file = create_new(&tmp)?;
+    let done = fill(file, content, old.map(|meta| meta.permissions())).and_then(|()| std::fs::rename(&tmp, &real));
+    if done.is_err() {
+        let _ = std::fs::remove_file(&tmp); // the first error is the one to report
+    }
+    done
+}
+
+/// The content of a temporary file, on disk and closed before it is used.
+fn fill(mut file: std::fs::File, content: &[u8], permissions: Option<std::fs::Permissions>) -> std::io::Result<()> {
+    file.write_all(content)?;
+    if let Some(permissions) = permissions {
+        file.set_permissions(permissions)?;
+    }
+    file.sync_all()
 }
 
 /// How `fix` runs: the `--out` target, the svgo command for `--optimize`, `--dry-run`, `--json`.
@@ -404,15 +476,21 @@ fn fix_one(path: &Path, target: &Path, svgo: Option<&str>, dry_run: bool) -> Res
     if dry_run {
         return Ok(removed);
     }
-    if !removed.is_empty() || target != path {
-        std::fs::write(target, clean).map_err(|err| Refused(format!("unwritable: {err}")))?;
-    }
-    if let Some(svgo) = svgo {
-        optimize(target, svgo)?;
-        let after = inspect(&read(target)?)?;
-        if !after.is_empty() {
-            return Err(Refused(format!("svgo output has findings: {}", list_repr(&after))));
+    let changed = !removed.is_empty() || target != path;
+    let content = match svgo {
+        // a file with nothing to remove goes to svgo as it is
+        Some(svgo) => {
+            let input = if changed {
+                clean.into_bytes()
+            } else {
+                std::fs::read(path).map_err(|err| Refused(format!("unreadable: {}", os_error(&err, path))))?
+            };
+            Some(optimize(target, &input, svgo)?)
         }
+        None => changed.then(|| clean.into_bytes()),
+    };
+    if let Some(content) = content {
+        write_file(target, &content).map_err(|err| Refused(format!("unwritable: {err}")))?;
     }
     Ok(removed)
 }
@@ -472,7 +550,7 @@ fn theme_one(
         return Ok(result.changes);
     }
     if result.changes > 0 || target != path {
-        std::fs::write(target, result.output).map_err(|err| Refused(format!("unwritable: {err}")))?;
+        write_file(target, result.output.as_bytes()).map_err(|err| Refused(format!("unwritable: {err}")))?;
     }
     Ok(result.changes)
 }

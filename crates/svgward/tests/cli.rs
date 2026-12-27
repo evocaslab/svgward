@@ -55,6 +55,56 @@ fn fix_refuses_and_leaves_the_file_unchanged() {
 }
 
 #[test]
+fn fix_in_place_replaces_the_file_instead_of_rewriting_it() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let text = corpus("attack:onload");
+    let src = write(dir.path(), "in.svg", &text);
+    // a second name for the old content: a write in place would change it too
+    let kept = dir.path().join("kept.svg");
+    std::fs::hard_link(&src, &kept).expect("hard link");
+    assert_eq!(run(&["fix", &src]).0, 0);
+    assert!(!std::fs::read_to_string(&src).expect("src").contains("onload"));
+    assert_eq!(std::fs::read_to_string(&kept).expect("kept"), text);
+    assert_eq!(std::fs::read_dir(dir.path()).expect("dir").count(), 2, "a temporary file is left");
+}
+
+#[cfg(unix)]
+#[test]
+fn fix_through_a_link_replaces_the_linked_file() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let real = write(dir.path(), "real.svg", &corpus("attack:onload"));
+    let link = dir.path().join("link.svg");
+    std::os::unix::fs::symlink(&real, &link).expect("symlink");
+    assert_eq!(run(&["fix", &link.to_string_lossy()]).0, 0);
+    assert!(link.symlink_metadata().expect("link").is_symlink());
+    assert!(!std::fs::read_to_string(&real).expect("real").contains("onload"));
+}
+
+#[test]
+fn a_failed_svgo_leaves_the_file_and_no_copy() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let text = corpus("attack:onload");
+    let src = write(dir.path(), "in.svg", &text);
+    let failing = write(dir.path(), "fail.sh", "for a; do out=$a; done\n: > \"$out\"\nexit 3\n");
+    assert_eq!(run(&["fix", &src, "--optimize", "--svgo", &format!("sh {failing}")]).0, 1);
+    assert_eq!(std::fs::read_to_string(&src).expect("src"), text);
+    assert_eq!(std::fs::read_dir(dir.path()).expect("dir").count(), 2, "the copy is left");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_folder_that_is_not_writable_is_named() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = tempfile::tempdir().expect("tempdir");
+    let src = write(dir.path(), "in.svg", &corpus("attack:onload"));
+    std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o500)).expect("chmod");
+    let (code, stdout, _) = run(&["fix", &src]);
+    std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o700)).expect("chmod");
+    assert_eq!(code, 1);
+    assert!(stdout.contains("cannot create a file in the folder") && stdout.contains("--out"), "{stdout}");
+}
+
+#[test]
 fn fix_writes_out() {
     let dir = tempfile::tempdir().expect("tempdir");
     let text = corpus("attack:onload");
