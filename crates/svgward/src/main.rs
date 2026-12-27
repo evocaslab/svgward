@@ -389,6 +389,35 @@ fn optimize(path: &Path, svgo: &str) -> Result<(), Refused> {
     Err(Refused(format!("svgo failed: {stderr}")))
 }
 
+/// Write `text` to `target` through a new file beside it and a rename, so a write that fails or is stopped leaves the
+/// old file whole. A link, a device or a read-only file is written to directly, which keeps what it did before.
+fn write_file(target: &Path, text: &str) -> std::io::Result<()> {
+    let old = std::fs::symlink_metadata(target).ok();
+    if old.as_ref().is_some_and(|meta| !meta.is_file() || meta.permissions().readonly()) {
+        return std::fs::write(target, text);
+    }
+    let Some(file_name) = target.file_name() else { return std::fs::write(target, text) };
+    let mut name = std::ffi::OsString::from(".");
+    name.push(file_name);
+    name.push(format!(".{}.tmp", std::process::id()));
+    let tmp = target.with_file_name(name);
+    let file = std::fs::File::options().write(true).create_new(true).open(&tmp)?;
+    let done = fill(file, text, old.map(|meta| meta.permissions())).and_then(|()| std::fs::rename(&tmp, target));
+    if done.is_err() {
+        let _ = std::fs::remove_file(&tmp); // the first error is the one to report
+    }
+    done
+}
+
+/// The content of [`write_file`]'s temporary file, on disk and closed before the rename.
+fn fill(mut file: std::fs::File, text: &str, permissions: Option<std::fs::Permissions>) -> std::io::Result<()> {
+    file.write_all(text.as_bytes())?;
+    if let Some(permissions) = permissions {
+        file.set_permissions(permissions)?;
+    }
+    file.sync_all()
+}
+
 /// How `fix` runs: the `--out` target, the svgo command for `--optimize`, `--dry-run`, `--json`.
 struct Fixing<'a> {
     target: Option<&'a Path>,
@@ -405,7 +434,7 @@ fn fix_one(path: &Path, target: &Path, svgo: Option<&str>, dry_run: bool) -> Res
         return Ok(removed);
     }
     if !removed.is_empty() || target != path {
-        std::fs::write(target, clean).map_err(|err| Refused(format!("unwritable: {err}")))?;
+        write_file(target, &clean).map_err(|err| Refused(format!("unwritable: {err}")))?;
     }
     if let Some(svgo) = svgo {
         optimize(target, svgo)?;
@@ -472,7 +501,7 @@ fn theme_one(
         return Ok(result.changes);
     }
     if result.changes > 0 || target != path {
-        std::fs::write(target, result.output).map_err(|err| Refused(format!("unwritable: {err}")))?;
+        write_file(target, &result.output).map_err(|err| Refused(format!("unwritable: {err}")))?;
     }
     Ok(result.changes)
 }

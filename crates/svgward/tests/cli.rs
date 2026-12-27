@@ -55,6 +55,20 @@ fn fix_refuses_and_leaves_the_file_unchanged() {
 }
 
 #[test]
+fn fix_in_place_replaces_the_file_instead_of_rewriting_it() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let text = corpus("attack:onload");
+    let src = write(dir.path(), "in.svg", &text);
+    // a second name for the old content: a write in place would change it too
+    let kept = dir.path().join("kept.svg");
+    std::fs::hard_link(&src, &kept).expect("hard link");
+    assert_eq!(run(&["fix", &src]).0, 0);
+    assert!(!std::fs::read_to_string(&src).expect("src").contains("onload"));
+    assert_eq!(std::fs::read_to_string(&kept).expect("kept"), text);
+    assert_eq!(std::fs::read_dir(dir.path()).expect("dir").count(), 2, "a temporary file is left");
+}
+
+#[test]
 fn fix_writes_out() {
     let dir = tempfile::tempdir().expect("tempdir");
     let text = corpus("attack:onload");
