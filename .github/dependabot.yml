@@ -1,5 +1,5 @@
 # Version updates wait 7 days after a release; security updates bypass the cooldown.
-# https://github.com/evocaslab/hq/blob/main/practices/supply-chain-security.md
+# https://hq.evocaslab.com/id/P-bsa8a/supply-chain-security
 version: 2
 updates:
   - package-ecosystem: cargo
