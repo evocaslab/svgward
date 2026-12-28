@@ -129,7 +129,7 @@ struct Walk {
 
 impl Walk {
     /// Count one visit; false when there are none left.
-    fn step(&mut self) -> bool {
+    const fn step(&mut self) -> bool {
         self.steps += 1;
         self.steps <= WORK_LIMIT
     }
