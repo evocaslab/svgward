@@ -80,9 +80,7 @@ struct Patterns {
     css_bad: Regex,
     entity: Regex,
     doctype: Regex,
-    pi: Regex,
-    pi_xml: Regex,
-    number: Regex,
+    declaration: Regex,
 }
 
 #[expect(clippy::expect_used, reason = "constant patterns; every one runs in the unit tests")]
@@ -97,10 +95,11 @@ static PATTERNS: LazyLock<Patterns> = LazyLock::new(|| Patterns {
     css_bad: re(r"(?i)@import|@font-face|expression\s*\(|javascript:|-moz-binding|behavior\s*:"),
     entity: re(r"(?i)<!ENTITY"),
     doctype: re(r"(?i)<!DOCTYPE"),
-    // An instruction ends at the first `?>`; a lone `>` is part of it.
-    pi: re(r"(?is)<\?.*?\?>"),
-    pi_xml: re(r"(?i)\Axml\s"),
-    number: re(r"\A\s*([0-9.]+)\s*(px)?\s*\z"),
+    declaration: re(concat!(
+        r#"\A<\?xml[ \t\r\n]+version[ \t\r\n]*=[ \t\r\n]*(?:"1\.[0-9]+"|'1\.[0-9]+')"#,
+        r#"(?:[ \t\r\n]+encoding[ \t\r\n]*=[ \t\r\n]*(?:"[A-Za-z0-9._-]+"|'[A-Za-z0-9._-]+'))?"#,
+        r#"(?:[ \t\r\n]+standalone[ \t\r\n]*=[ \t\r\n]*(?:"(?:yes|no)"|'(?:yes|no)'))?[ \t\r\n]*\?>"#,
+    )),
 });
 
 /// The first `n` characters (Python's `s[:n]`).
@@ -118,32 +117,46 @@ pub fn has_doctype(text: &str) -> bool {
     PATTERNS.doctype.is_match(text)
 }
 
-/// Every processing instruction except the XML declaration.
+/// Every processing instruction except the XML declaration. One ends at the first `?>`; a lone `>` is part of it.
 pub fn processing_instructions(text: &str) -> Vec<&str> {
     let mut found = Vec::new();
     let mut pos = 0;
-    while let Some(m) = PATTERNS.pi.find_at(text, pos) {
-        if PATTERNS.pi_xml.is_match(&text[m.start() + 2..]) {
-            pos = m.start() + 1; // the declaration: try the next position
+    let mut end = 0; // after a `?>`, kept while it is ahead: every byte is read once
+    while let Some(start) = text[pos..].find("<?").map(|at| pos + at) {
+        if end < start + 4 {
+            let Some(at) = text[start + 2..].find("?>") else { break };
+            end = start + 2 + at + 2;
+        }
+        let instruction = &text[start..end];
+        let name = instruction.get(2..5).is_some_and(|name| name.eq_ignore_ascii_case("xml"));
+        if name && instruction[5..].starts_with(char::is_whitespace) {
+            pos = start + 1; // the declaration: try the next position
         } else {
-            found.push(m.as_str());
-            pos = m.end();
+            found.push(instruction);
+            pos = end;
         }
     }
     found
 }
 
-/// A width or height in px (a bare number or `Npx`), else 0.
-pub fn size_px(value: Option<&str>) -> f64 {
-    let Some(value) = value else { return 0.0 };
-    PATTERNS
-        .number
-        .captures(value)
-        .and_then(|c| c.get(1))
-        .map(|m| m.as_str())
-        .filter(|n| n.matches('.').count() <= 1)
-        .and_then(|n| n.parse::<f64>().ok())
-        .unwrap_or(0.0)
+/// The XML declaration, when it is not written as XML 1.0 wants it. HTML ends it at the first `>`, so what follows a
+/// `>` inside it would be shown in a page.
+pub fn malformed_declaration(text: &str) -> Option<&str> {
+    let body = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let named = body.strip_prefix("<?xml").is_some_and(|rest| rest.starts_with(char::is_whitespace));
+    if !named || PATTERNS.declaration.is_match(body) {
+        return None;
+    }
+    let end = body.find("?>").map_or(body.len(), |at| at + 2);
+    Some(&body[..end])
+}
+
+/// Why a comment cannot stay, or None. The HTML parser ends `<!-->` and `<!--->` at once, so what follows would be
+/// markup in a page; a sheet read as raw text ends at `</`; and the doctype and instruction checks read the whole text.
+pub fn comment_problem(comment: &str, in_style: bool) -> Option<String> {
+    let ends_early = comment.starts_with('>') || comment.starts_with("->");
+    let bad = ends_early || comment.contains("<?") || has_doctype(comment) || (in_style && comment.contains("</"));
+    bad.then(|| format!("comment {}", str_repr(head(comment, 60))))
 }
 
 /// A URL as a browser reads it: control characters and whitespace removed, lower case.
@@ -188,6 +201,9 @@ fn url_args(text: &str) -> impl Iterator<Item = &str> {
 /// Two readings, either one is enough: the patterns over the decoded text (which also see inside strings) and the
 /// tokens of [`css::scan`].
 pub fn css_problem(text: &str) -> Option<String> {
+    if text.contains("</") {
+        return Some("holds an end tag (</)".to_owned()); // the end of the sheet, where it is read as raw text
+    }
     let scan = css::scan(text);
     let decoded = unescape(&scan.uncommented);
     if let Some(bad) = PATTERNS.css_bad.find(&decoded) {
@@ -250,6 +266,21 @@ pub fn attr_problem(tag: &str, ns: &str, local: &str, value: &str) -> Option<Str
     remote.or_else(|| value_fetch(local, value)).map(|p| format!("{local} {p}"))
 }
 
+/// Why HTML reads this attribute as something else than XML does, when neither reading is unsafe: `html` has line
+/// breaks and tabs where the parsed value has spaces.
+pub fn reading_problem(ns: &str, local: &str, html: &str) -> Option<String> {
+    let breaks = ['\n', '\t'];
+    let url = html.trim_matches(|c| c <= ' ');
+    let split = match local {
+        "id" | "attributeName" => html.contains(breaks),
+        "href" => url.starts_with('#') && url.contains(breaks),
+        _ if !ns.is_empty() || local.starts_with("data-") || local.starts_with("aria-") => false,
+        "values" => html.split(';').any(|item| css::scan(item).broken),
+        _ => css::scan(html).broken,
+    };
+    split.then(|| format!("{local} has a line break or tab that HTML keeps"))
+}
+
 /// What an attribute value could load when read as CSS. The animation list `values` is split at `;` first, so a quote
 /// or a comment mark in one item does not hide the next.
 fn value_fetch(local: &str, value: &str) -> Option<String> {
@@ -273,7 +304,7 @@ pub fn element_problem(ns: &str, local: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{css_problem, head, processing_instructions, size_px};
+    use super::{css_problem, head, malformed_declaration, processing_instructions};
 
     #[test]
     fn patterns_compile_and_match_like_python() {
@@ -284,9 +315,9 @@ mod tests {
             processing_instructions("<?xml version='1.0'?><?XML-x a?><?xml <?b?>"),
             vec!["<?XML-x a?>", "<?b?>"]
         );
-        assert!((size_px(Some(" 100.5px ")) - 100.5).abs() < f64::EPSILON);
-        assert!(size_px(Some("1.2.3")).abs() < f64::EPSILON);
-        assert!(size_px(Some(".")).abs() < f64::EPSILON);
+        assert_eq!(processing_instructions("<??><?a?><?>?><?"), vec!["<??>", "<?a?>", "<?>?>"]);
+        assert_eq!(malformed_declaration("<?xml version='1.0'?><a/>"), None);
+        assert_eq!(malformed_declaration("<?xml version='1.0>'?><a/>"), Some("<?xml version='1.0>'?>"));
         assert_eq!(head("привіт", 3), "при");
     }
 }

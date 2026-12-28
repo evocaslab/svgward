@@ -10,12 +10,40 @@ All notable changes to svgward. The format follows Keep a Changelog; versions fo
 - `check --profile logo|icon|illustration|diagram|upload|animated` (and `--served-as-image`) adds the rules of the
   SVG's class; `svgward.toml` picks profiles by path glob (docs/profiles.md). Without either, `check` is unchanged.
 
+### Changed
+
+- A file of over 10,000 plain elements is refused as "holds over 10000 elements", no longer in the words of `<use>`.
+
 ### Fixed
 
 - `fix` and `theme` could leave a file half written when the write was stopped or failed (a full disk). They now write
   beside the old file and rename into place.
 - A linked SVG stays a link. A failed `fix --optimize` leaves the file as it was: svgo works on a copy.
 - A folder that is not writable is named in the error, with what to do.
+
+### Security
+
+Check and fix files again that a page inlines: `check` reports more than before.
+
+- `check` reports what an XML parser and the HTML parser of a page read differently: a comment that starts with `>` or
+  `->`, `</` inside a style sheet, an element inside `<title>` or `<desc>`, a namespace prefix on an SVG element, an
+  XLink prefix other than `xlink`, attribute names that differ only in case, a malformed XML declaration, and the
+  character references `&#x80;` to `&#x9F;`. `fix` removes them or writes them in a form both read alike.
+- Attributes are checked as both parsers read them: a raw line break or tab in a CSS string, an escape, an `id` or a
+  `#` link is a finding, and a load that only HTML would see is one too.
+- `fix` checks its own result, and refuses the file when that would not pass `check`.
+- A comment that holds `<?` or a doctype is a finding and `fix` drops it.
+- The `<use>` limit follows the first element with an id and percent-encoded fragments. Nested patterns, masks, clip
+  paths and markers have a limit of their own (1,000,000 drawn elements, estimated), which counts references in
+  attributes, animations, custom properties and sheets, inherited values, and markers once per vertex. A very long
+  chain of references is refused instead of overflowing the stack.
+- Class names, ids and selectors are compared as a browser compares them; a selector that cannot be read counts for
+  every element.
+- The size limit of the root reads CSS units, exponents, `calc()` and `var()`, in its attributes, its `style`, sheets
+  and animations; before, only plain numbers and `px` in attributes. `docs/policy.md` lists what it does not read.
+- Less time for unusual files: instructions in text and nested brackets no longer take the square of the size,
+  references and size values have a budget each and a file over it is refused, as are over 1000 attributes on one
+  element.
 
 ## [0.3.0] - 2026-12-23
 

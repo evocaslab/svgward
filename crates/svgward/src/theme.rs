@@ -92,7 +92,7 @@ fn add_class(e: &mut Element, class_name: &str) {
             attr.value.push_str(class_name);
         }
     } else {
-        e.attrs.push(Attr { ns: String::new(), local: "class".to_owned(), value: class_name.to_owned() });
+        e.attrs.push(Attr { local: "class".to_owned(), value: class_name.to_owned(), ..Attr::default() });
     }
 }
 
@@ -216,6 +216,7 @@ pub fn recolour(text: &str, mappings: &[(String, String)], mode: ThemeMode) -> R
                 root.children.insert(
                     0,
                     Node::Element(Element {
+                        prefix: String::new(),
                         ns: SVG.to_owned(),
                         local: "style".to_owned(),
                         attrs: Vec::new(),
