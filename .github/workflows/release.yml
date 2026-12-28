@@ -18,7 +18,9 @@ jobs:
       matrix:
         include:
           - {os: ubuntu-latest, target: x86_64-unknown-linux-gnu, exe: svgward}
-          - {os: macos-latest, target: aarch64-apple-darwin, exe: svgward}
+          # Cross-built on Linux by cargo-zigbuild: hosted macOS runners are often late or never assigned. No crate
+          # needs the Apple SDK (only libSystem, which Zig ships); one that does would fail at the link step.
+          - {os: ubuntu-latest, target: aarch64-apple-darwin, exe: svgward, zigbuild: true}
           - {os: windows-latest, target: x86_64-pc-windows-msvc, exe: svgward.exe}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -30,17 +32,37 @@ jobs:
         with:
           persist-credentials: false
       # rustup (on the runner image) installs the toolchain rust-toolchain.toml pins on the first cargo call.
-      - run: cargo build --release --locked --package evocaslab-svgward
+      - if: ${{ !matrix.zigbuild }}
+        run: cargo build --release --locked --target "${{ matrix.target }}" --package evocaslab-svgward
+      - name: Cross-build with Zig
+        if: ${{ matrix.zigbuild }}
+        env:
+          TARGET: ${{ matrix.target }}
+          # rustc's own default for this target; Zig's default is newer and would refuse older Macs.
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zigbuild"
+          "$RUNNER_TEMP/zigbuild/bin/pip" install --require-hashes --only-binary=:all: -r .github/zigbuild/requirements.txt
+          export PATH="$RUNNER_TEMP/zigbuild/bin:$PATH"
+          rustup target add "$TARGET"
+          cargo zigbuild --release --locked --target "$TARGET" --package evocaslab-svgward
+          # An arm64 Mac kills a binary with no code signature, and nothing here can run it: require the load command.
+          objdump=$(compgen -c llvm-objdump | sort -V | tail -n 1)
+          for bin in svgward evocaslab-svgward; do
+            "$objdump" --macho --private-headers "target/$TARGET/release/$bin" | grep LC_CODE_SIGNATURE
+          done
       - name: Archive
         env:
           TARGET: ${{ matrix.target }}
           EXE: ${{ matrix.exe }}
           REF: ${{ github.ref_name }}
+          CROSS: ${{ matrix.zigbuild }}
         run: |
           name="svgward-${REF//\//-}-${TARGET}"
           mkdir "$name"
-          cp "target/release/$EXE" "target/release/evocaslab-$EXE" README.md CHANGELOG.md LICENSE LICENSE-MIT LICENSE-APACHE TRADEMARKS.md "$name/"
-          "./$name/$EXE" --help > /dev/null
+          out="target/$TARGET/release"
+          cp "$out/$EXE" "$out/evocaslab-$EXE" README.md CHANGELOG.md LICENSE LICENSE-MIT LICENSE-APACHE TRADEMARKS.md "$name/"
+          if [ "$CROSS" != true ]; then "./$name/$EXE" --help > /dev/null; fi
           tar -czf "$name.tar.gz" "$name"
           echo "ARCHIVE=$name" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
