@@ -3,4 +3,4 @@ kind: component
 name: "T0 commit"
 tags: [tier]
 lane: Commit
-description: "prek hook no-backlog-files on the staged files; blocks the commit. The `dev-flow` hook runs `tierline check` on the flow's wiring."
+description: "prek hook no-backlog-files on the staged files; blocks the commit. The `dossier readme-current` hook checks that the generated README badges match the repo. The `dev-flow` hook runs `tierline check` on the flow's wiring."
