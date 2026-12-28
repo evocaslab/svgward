@@ -11,6 +11,12 @@ Status: beta (0.x, tagged v0.3.0; not published on a package registry).
 </picture>
 <!-- brand:end -->
 
+<!-- dossier:readme-badges:start -->
+
+[![CI](https://github.com/evocaslab/svgward/actions/workflows/ci.yml/badge.svg)](https://github.com/evocaslab/svgward/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/tag/evocaslab/svgward?sort=semver&label=release)](https://github.com/evocaslab/svgward/tags) [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](https://github.com/evocaslab/svgward/blob/HEAD/LICENSE) ![MSRV 1.100](https://img.shields.io/badge/MSRV-1.100-blue)
+
+<!-- dossier:readme-badges:end -->
+
 - **What.** A command with two actions: `check` reports scripts, event handlers, external fetches, entities and editor
   metadata; `fix` drops everything outside the allowlist and refuses what cannot be made safe.
 - **Why.** An SVG can carry code. With an allowlist, an unlisted element, attribute or namespace is a finding, so a new
@@ -115,8 +121,7 @@ just release 0.3.0       # on a clean main: the gate, then tag v0.3.0 (add `push
 
 A scheduled `nightly` workflow runs the same gate on `main` once a day.
 
-CI runs the same gate on every pull request:
-[![ci](https://github.com/evocaslab/svgward/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/evocaslab/svgward/actions/workflows/ci.yml).
+CI runs the same gate on every pull request ([ci](https://github.com/evocaslab/svgward/actions/workflows/ci.yml)).
 How to contribute: [CONTRIBUTING.md](CONTRIBUTING.md); how to report a vulnerability: [SECURITY.md](SECURITY.md);
 security scan record: [docs/security.md](docs/security.md).
 
