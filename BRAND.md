@@ -1,6 +1,6 @@
 # Brand book
 
-The brand kit lives in [`brand/`](brand/), copied from evocaslab/hq `docs/design/tool-brands/svgward/`.
+The brand kit lives in [`brand/`](brand/), copied from HQ's tool brand kits.
 
 - **Name:** chosen by the maintainer on 2026-11-23 (hq#175). The one source for the name and brand strings is
   [`brand/brand.config.json`](brand/brand.config.json) (`product`). Other files repeat the name only where a sentence
