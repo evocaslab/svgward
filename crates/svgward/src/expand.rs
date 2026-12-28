@@ -14,8 +14,9 @@ use crate::rules::XLINK;
 use crate::tree::{Element, Node};
 use crate::{PAINT_LIMIT, Refused, USE_LIMIT};
 
-/// Nested calls of [`Graph::cost`]; a longer chain of references counts as over the limit.
-const CHAIN_LIMIT: usize = 2_048;
+/// Nested calls of [`Graph::cost`]; a longer chain of references counts as over the limit. It stays above
+/// [`crate::DEPTH_LIMIT`] and small enough for the 2 MB stack of a spawned thread in a debug build.
+const CHAIN_LIMIT: usize = 1_024;
 /// Links in one file, and links and children that both walks visit together; more counts as over the limit.
 const WORK_LIMIT: usize = 250_000;
 
