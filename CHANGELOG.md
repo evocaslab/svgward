@@ -16,7 +16,7 @@ All notable changes to svgward. The format follows Keep a Changelog; versions fo
 
 ### Security
 
-Check and fix files again that a page inlines: the first two entries report what 0.3.0 passed.
+Check and fix files again that a page inlines: `check` reports more than before.
 
 - `check` reports what an XML parser and the HTML parser of a page read differently: a comment that starts with `>` or
   `->`, `</` inside a style sheet, an element inside `<title>` or `<desc>`, a namespace prefix on an SVG element, an
@@ -28,12 +28,15 @@ Check and fix files again that a page inlines: the first two entries report what
 - A comment that holds `<?` or a doctype is a finding and `fix` drops it.
 - The `<use>` limit follows the first element with an id and percent-encoded fragments. Nested patterns, masks, clip
   paths and markers have a limit of their own (1,000,000 drawn elements, estimated), which counts references in
-  attributes, animations, custom properties and sheets, and markers once per vertex. A very long chain of references
-  is refused instead of overflowing the stack.
+  attributes, animations, custom properties and sheets, inherited values, and markers once per vertex. A very long
+  chain of references is refused instead of overflowing the stack.
+- Class names, ids and selectors are compared as a browser compares them; a selector that cannot be read counts for
+  every element.
 - The size limit of the root reads CSS units, exponents, `calc()` and `var()`, in its attributes, its `style`, sheets
   and animations; before, only plain numbers and `px` in attributes. `docs/policy.md` lists what it does not read.
-- The time of a check grows with the size of the file: instructions in text and nested brackets no longer take its
-  square, and over 1000 attributes on one element are refused.
+- Less time for unusual files: instructions in text and nested brackets no longer take the square of the size,
+  references and size values have a budget each and a file over it is refused, as are over 1000 attributes on one
+  element.
 
 ## [0.3.0] - 2026-12-23
 

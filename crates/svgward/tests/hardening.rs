@@ -222,6 +222,143 @@ fn a_custom_property_that_multiplies_itself_is_counted() {
     assert!(refused(&text));
 }
 
+/// Seven levels of `tag`, each drawn by the next as `draw` writes it.
+fn levels(tag: &str, draw: impl Fn(usize) -> String) -> String {
+    let level = |n: usize| if n == 0 { "<path/>".repeat(10) } else { draw(n - 1) };
+    each(0..7, |n| format!("<{tag} id=\"a{n}\">{}</{tag}>", level(n))) + &draw(6)
+}
+
+#[test]
+fn a_class_is_compared_as_a_browser_compares_it() {
+    // Only ASCII white space ends a name, only ASCII letters have two cases, and each name stands alone.
+    for (selector, class) in [
+        (".c\u{1680}xN", "c\u{1680}xN"),
+        (".c\u{a0}xN", "b c\u{a0}xN"),
+        (".cN\u{a0}", "cN\u{a0}"),
+        (".cN\u{3000}", "cN\u{3000}\tb"),
+        (".xN\u{3a3}.xN\u{3a3}", "xN\u{3a3}"),
+        (".xN\u{3a3}", "xN\u{3a3} b"),
+        (".\u{130}N", "\u{130}N"),
+        (".CN", "cN"),
+        (".c\\4e N", "cNN"),
+        ("path[class],svg[class]", "cN"),
+        (":is(.cN)", "cN"),
+    ] {
+        let name = |text: &str, n: usize| text.replace('N', &n.to_string());
+        let sheet = each(0..7, |n| format!("{}{{fill:url(#a{n})}}", name(selector, n)));
+        let drawn = levels("pattern", |n| format!("<path class=\"{}\"/>", name(class, n)).repeat(10));
+        assert!(refused(&svg(&format!("<style>{sheet}</style>{drawn}"))), "{selector:?} {class:?}");
+        let size = format!("<style>{}{{width:99999px}}</style>", name(selector, 1));
+        let class = name(class, 1);
+        assert!(refused(&format!("<svg xmlns=\"{SVG}\" class=\"{class}\">{size}</svg>")), "{selector:?} {class:?}");
+    }
+    clean(&svg("<style>.a{width:99999px} .c\u{a0}x{height:99999px}</style><g class=\"a c x\"/>"));
+}
+
+#[test]
+fn a_value_taken_from_the_parent_is_counted() {
+    for (tag, property) in [("mask", "mask"), ("clipPath", "clip-path"), ("mask", "-webkit-mask-image")] {
+        let sheet = format!("<style>.i{{{property}:inherit}} .v{{{property}:var(--none, INHERIT)}}</style>");
+        for path in [
+            format!("<path style=\"{property}:inherit\"/>"),
+            format!("<path style=\"{property}:var(--none,Inherit)\"/>"),
+            format!("<path style=\"{property}:inh\\65rit\"/>"),
+            "<path style=\"all:inherit\"/>".to_owned(),
+            "<path class=\"i\"/>".to_owned(),
+            "<path class=\"v\"/>".to_owned(),
+            format!("<path><set attributeName=\"{property}\" to=\"inherit\"/></path>"),
+        ] {
+            let group = |n: usize| format!("<g style=\"{property}:url(#a{n})\">{}</g>", path.repeat(10));
+            assert!(refused(&svg(&format!("{sheet}{}", levels(tag, group)))), "{path}");
+            // The parent of a copy is the `<use>`.
+            let copy = |n: usize| format!("<use href=\"#c\" style=\"{property}:url(#a{n})\"/>");
+            let copied = format!("<defs><g id=\"c\" style=\"{property}:inherit\">{}</g></defs>", path.repeat(10));
+            assert!(refused(&svg(&format!("{sheet}{copied}{}", levels(tag, copy)))), "copied {path}");
+        }
+    }
+    let direct = |n: usize| format!("<g mask=\"url(#a{n})\">{}</g>", "<path mask=\"inherit\"/>".repeat(10));
+    assert!(refused(&svg(&levels("mask", direct))));
+    let plain = |n: usize| format!("<g mask=\"url(#a{n})\">{}</g>", "<path mask=\"none\"/>".repeat(10));
+    clean(&svg(&levels("mask", plain)));
+    clean(&svg("<mask id=\"m\"><rect/></mask><g mask=\"url(#m)\"><path mask=\"inherit\" fill=\"inherit\"/></g>"));
+}
+
+#[test]
+fn a_pattern_inherits_from_the_elements_around_it() {
+    for name in ["fill", "stroke", "--v"] {
+        let used = if name == "--v" { "<path style=\"fill:var(--v)\"/>" } else { "<path/>" };
+        let level = |n: usize| {
+            let pattern = format!("<pattern id=\"a{n}\">{}</pattern>", used.repeat(10));
+            if n == 0 { pattern } else { format!("<g style=\"{name}:url(#a{})\"><g>{pattern}</g></g>", n - 1) }
+        };
+        assert!(refused(&svg(&(each(0..7, level) + "<path fill=\"url(#a6)\"/>"))), "{name}");
+    }
+    clean(&svg("<g fill=\"url(#p)\"><pattern id=\"p\"><path/></pattern><mask id=\"m\"><rect/></mask><path/></g>"));
+}
+
+#[test]
+fn path_data_taken_from_the_parent_is_counted() {
+    let data = format!("M0 0{}", "h1".repeat(3_000));
+    let marker = format!("<marker id=\"m\">{}</marker>", "<path/>".repeat(500));
+    let inherits = format!("<g style=\"d:path('{data}')\"><path marker-mid=\"url(#m)\" style=\"d:inherit\"/></g>");
+    assert!(refused(&svg(&format!("{marker}{inherits}"))));
+    let clipped = "<g style=\"clip-path:url(#clip)\"><path marker-mid=\"url(#m)\" d=\"M0 0h1\"/></g>".repeat(100);
+    clean(&svg(&format!("{marker}{clipped}")));
+}
+
+#[test]
+fn an_animated_class_may_match_every_rule() {
+    let sheet = each(0..7, |n| format!(".c{n}{{fill:url(#a{n})}}"));
+    let draw =
+        |attribute: &str, n: usize| format!("<path><set attributeName=\"{attribute}\" to=\"c{n}\"/></path>").repeat(10);
+    let file = |attribute: &str| svg(&format!("<style>{sheet}</style>{}", levels("pattern", |n| draw(attribute, n))));
+    assert!(refused(&file("class")));
+    clean(&file("visibility"));
+    let root = |attribute: &str| {
+        svg(&format!("<style>.w{{width:99999px}}</style><set attributeName=\"{attribute}\" to=\"w\"/>"))
+    };
+    assert!(refused(&root("class")));
+    clean(&root("visibility"));
+}
+
+#[test]
+fn a_marker_that_takes_over_the_paint_of_its_shape_is_counted() {
+    let file = |fill: &str| {
+        svg(&format!(
+            "<pattern id=\"p\">{}</pattern><marker id=\"m\">{}</marker>\
+             <g marker-mid=\"url(#m)\"><path fill=\"url(#p)\" d=\"M0 0{}\"/></g>",
+            "<path/>".repeat(500),
+            format!("<path fill=\"{fill}\"/>").repeat(10),
+            "h1".repeat(1_000)
+        ))
+    };
+    assert!(refused(&file("context-fill")));
+    clean(&file("red"));
+}
+
+#[test]
+fn values_that_name_each_other_are_checked_quickly() {
+    let quick = |name: &str, text: &str| {
+        let start = Instant::now();
+        let _ = svgward::sanitize(text);
+        assert!(start.elapsed() < Duration::from_secs(8), "{name}: {:?}", start.elapsed());
+    };
+    let rule_sets = ["pattern{fill:url(#aN)}", "path{fill:url(#aN)}", "*{mask:url(#aN);fill:url(#aN);stroke:url(#aN)}"];
+    for rule in rule_sets {
+        for count in [12, 40, 300, 1_500] {
+            let sheet = each(0..count, |n| rule.replace('N', &n.to_string()));
+            let patterns = each(0..count, |n| format!("<pattern id=\"a{n}\"><path/></pattern>"));
+            let text = svg(&format!("<style>{sheet}</style>{patterns}<path fill=\"url(#a0)\"/>"));
+            quick(&format!("{count} of {rule}"), &text);
+        }
+    }
+    let sizes = "width:calc(var(--a) + var(--a));".repeat(2_000);
+    let doubling = each(0..30, |_| "--a:calc(var(--a) + var(--a));".to_owned());
+    quick("sizes", &svg(&format!("<style>:root{{--a:1px;{doubling}{sizes}}}</style>")));
+    let long = format!("--a:{};", "x".repeat(30_000));
+    quick("a long word", &svg(&format!("<style>:root{{{long}{sizes}}}</style>")));
+}
+
 #[test]
 fn ordinary_references_in_sheets_stay_clean() {
     let classes = concat!(

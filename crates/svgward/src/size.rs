@@ -9,8 +9,8 @@ use crate::tree::{Element, Node};
 
 /// Nested brackets and `var()`s that are followed.
 const DEPTH: usize = 32;
-/// Parts of a value that are read before it counts as endless.
-const STEPS: usize = 10_000;
+/// Parts of all values together that are read before the rest counts as endless.
+const STEPS: usize = 100_000;
 
 const PROPERTIES: [&str; 8] =
     ["width", "height", "min-width", "min-height", "inline-size", "block-size", "min-inline-size", "min-block-size"];
@@ -18,7 +18,7 @@ const PROPERTIES: [&str; 8] =
 /// Every value a custom property gets in the file.
 type Custom<'a> = HashMap<&'a str, Vec<&'a str>>;
 
-/// Reads one value as CSS math.
+/// Reads values as CSS math; `steps` counts over all of them.
 struct Math<'a> {
     custom: &'a Custom<'a>,
     steps: usize,
@@ -65,7 +65,7 @@ fn number_len(text: &str) -> usize {
 }
 
 fn name_len(text: &str) -> usize {
-    text.find(|c: char| !(c.is_alphanumeric() || matches!(c, '-' | '_'))).unwrap_or(text.len())
+    text.find(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '-' | '_') || !c.is_ascii())).unwrap_or(text.len())
 }
 
 /// Not a number stands for a value that cannot be told, which is endless.
@@ -157,7 +157,12 @@ impl Math<'_> {
             *text = fallback;
             values.extend(self.factor(text, depth + 1));
         }
-        for value in self.custom.get(name.to_lowercase().as_str()).into_iter().flatten() {
+        for value in self.custom.get(name.to_ascii_lowercase().as_str()).into_iter().flatten() {
+            self.steps = self.steps.saturating_add(1 + value.len() / 16);
+            if self.steps > STEPS {
+                *text = "";
+                return f64::INFINITY;
+            }
             let mut rest = *value;
             let size = self.factor(&mut rest, depth + 1);
             let word = size.is_none() && !value.contains(|c: char| c.is_ascii_digit());
@@ -171,13 +176,13 @@ impl Math<'_> {
 }
 
 /// A width or height in px; 0 when it is not a length.
-fn px(value: &str, custom: &Custom<'_>) -> f64 {
+fn px(value: &str, math: &mut Math<'_>) -> f64 {
     let mut rest = value.split('!').next().unwrap_or_default().trim();
     if rest.contains('\\') {
         return f64::INFINITY; // an escape could spell any function
     }
     let functions = rest.contains('(');
-    let size = Math { custom, steps: 0 }.sum(&mut rest, 0);
+    let size = math.sum(&mut rest, 0);
     match size {
         Some(size) if rest.trim().is_empty() => size,
         // An unknown function may take what is not a length.
@@ -200,7 +205,7 @@ fn collect(e: &Element, root_child: bool, found: &mut Found) {
     if e.local == "style" {
         found.decls.extend(css::scan(&e.own_text()).decls);
     }
-    let name = e.get("attributeName").map(|name| name.trim().to_lowercase());
+    let name = e.get("attributeName").map(|name| name.trim().to_ascii_lowercase());
     if let Some(name) = name {
         found.classes_change |= name == "class" || name == "id";
         // One with a link may name the root, whatever its place.
@@ -236,12 +241,13 @@ pub fn largest(root: &Element) -> f64 {
     let styles = style.iter().filter(|decl| PROPERTIES.contains(&decl.property.as_str()));
     let attributes = ["width", "height"].iter().filter_map(|name| root.get(name));
     let values = sheets.chain(styles).map(|decl| decl.value.as_str()).chain(attributes);
-    values.chain(found.animated.iter().map(String::as_str)).map(|value| px(value, &custom)).fold(0.0, f64::max)
+    let mut math = Math { custom: &custom, steps: 0 };
+    values.chain(found.animated.iter().map(String::as_str)).map(|value| px(value, &mut math)).fold(0.0, f64::max)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Custom, px};
+    use super::{Custom, Math, px};
 
     #[test]
     fn lengths_and_functions_are_worked_out() {
@@ -268,7 +274,7 @@ mod tests {
             ("calc(1px / 0)", f64::INFINITY),
             ("rem(9px, 2px)", f64::INFINITY),
         ] {
-            let got = px(value, &custom);
+            let got = px(value, &mut Math { custom: &custom, steps: 0 });
             assert!((got - size).abs() < 1e-9 || got.to_bits() == size.to_bits(), "{value}: {got}");
         }
     }

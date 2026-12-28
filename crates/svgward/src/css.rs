@@ -73,8 +73,8 @@ pub struct Decl {
     pub targets: Rc<[Target]>,
 }
 
-/// One simple selector of the last part of a selector, in lower case: the elements it takes are a superset of those
-/// the selector takes.
+/// One simple selector of the last part of a selector, its ASCII letters in lower case: the elements it takes are a
+/// superset of those the selector takes.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Target {
     Any,
@@ -84,12 +84,13 @@ pub enum Target {
 }
 
 impl Target {
-    /// Every target that takes this element. A page without a doctype ignores the case of a class or an id.
+    /// Every target that takes this element. Only ASCII white space ends a class name. A page without a doctype ignores
+    /// the case of ASCII letters in a class or an id, and of no others.
     pub fn of(e: &Element) -> HashSet<Self> {
-        let mut targets = HashSet::from([Self::Any, Self::Tag(e.local.to_lowercase())]);
-        targets.extend(e.get("id").map(|id| Self::Id(id.to_lowercase())));
+        let mut targets = HashSet::from([Self::Any, Self::Tag(e.local.to_ascii_lowercase())]);
+        targets.extend(e.get("id").map(|id| Self::Id(id.to_ascii_lowercase())));
         let class = e.get("class").unwrap_or_default();
-        targets.extend(class.split_whitespace().map(|name| Self::Class(name.to_lowercase())));
+        targets.extend(class.split_ascii_whitespace().map(|name| Self::Class(name.to_ascii_lowercase())));
         targets
     }
 }
@@ -158,7 +159,7 @@ fn target(selector: &str) -> Target {
     let mut parts = selector.split(|c: char| is_space(c) || matches!(c, '>' | '+' | '~'));
     let last = parts.rfind(|part| !part.is_empty()).unwrap_or_default();
     // A pseudo-class only takes fewer elements.
-    let last = last.split(':').next().unwrap_or_default().to_lowercase();
+    let last = last.split(':').next().unwrap_or_default().to_ascii_lowercase();
     let after = |mark: char| {
         let (_, rest) = last.split_once(mark)?;
         Some(rest.split(['.', '#', '*']).next().unwrap_or_default().to_owned()).filter(|name| !name.is_empty())
@@ -170,9 +171,14 @@ fn target(selector: &str) -> Target {
 
 /// The property a declaration names, escapes replaced, or an empty text.
 fn property(text: &str) -> String {
-    let mut reader = Reader::new(text.trim());
+    let mut reader = Reader::new(trim(text));
     let name = reader.name();
-    if reader.pos == reader.chars.len() { name.to_lowercase() } else { String::new() }
+    if reader.pos == reader.chars.len() { name.to_ascii_lowercase() } else { String::new() }
+}
+
+/// `text` without the white space of CSS around it; any other space is part of a name.
+fn trim(text: &str) -> &str {
+    text.trim_matches(is_space)
 }
 
 const fn is_space(c: char) -> bool {
@@ -209,12 +215,12 @@ impl Reader {
 
     /// The declaration ends before the present token.
     fn end_declaration(&mut self) {
-        let text = self.uncommented.get(self.start..).unwrap_or_default().trim();
+        let text = trim(self.uncommented.get(self.start..).unwrap_or_default());
         if !text.is_empty() {
             let (name, value) = text.split_once(':').unwrap_or(("", text));
             let decl = Decl {
                 property: property(name),
-                value: value.trim().to_owned(),
+                value: trim(value).to_owned(),
                 refs: std::mem::take(&mut self.refs),
                 targets: self.around(),
             };
@@ -229,7 +235,7 @@ impl Reader {
             self.enter('}', Kind::Plain, String::new());
             return;
         }
-        let prelude = self.uncommented.get(self.start..).unwrap_or_default().trim();
+        let prelude = trim(self.uncommented.get(self.start..).unwrap_or_default());
         let fixed =
             self.open.last().is_some_and(|block| block.fixed) || (prelude.starts_with('@') && !conditional(prelude));
         let targets = if fixed { Rc::new([Target::Any]) } else { targets(prelude, &self.around()) };

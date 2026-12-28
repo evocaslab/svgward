@@ -237,11 +237,31 @@ pub fn sanitize(text: &str) -> Result<(String, Vec<String>), Refused> {
         body.push('\n');
     }
     if !findings.is_empty() {
-        // Dropping a part can bring another to life: the next element with an id, the link behind a link.
-        let left = inspect(&body).map_err(|err| Refused(format!("still refused after the fix: {err}")))?;
-        if !left.is_empty() {
-            return Err(Refused(format!("still has findings after the fix: {}", list_repr(&left))));
-        }
+        recheck(&body)?;
     }
     Ok((body, findings))
+}
+
+/// Refuse what `fix` made when it does not pass: dropping a part can bring another to life, such as the next element
+/// with an id or the link behind a link.
+fn recheck(body: &str) -> Result<(), Refused> {
+    let left = inspect(body).map_err(|err| Refused(format!("still refused after the fix: {err}")))?;
+    if left.is_empty() {
+        Ok(())
+    } else {
+        Err(Refused(format!("still has findings after the fix: {}", list_repr(&left))))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::recheck;
+
+    #[test]
+    fn a_result_that_does_not_pass_is_refused() {
+        let svg = |inside: &str| format!("<svg xmlns=\"http://www.w3.org/2000/svg\">{inside}</svg>");
+        assert!(recheck(&svg("<path/>")).is_ok());
+        assert!(recheck(&svg("<script/>")).is_err());
+        assert!(recheck("<svg").is_err());
+    }
 }
