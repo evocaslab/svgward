@@ -13,6 +13,7 @@ All notable changes to svgward. The format follows Keep a Changelog; versions fo
 ### Changed
 
 - A file of over 10,000 plain elements is refused as "holds over 10000 elements", no longer in the words of `<use>`.
+- The `release` workflow cross-builds the macOS (arm64) binary on Linux with cargo-zigbuild; no macOS runner is needed.
 
 ### Fixed
 
