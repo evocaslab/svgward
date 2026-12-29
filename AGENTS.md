@@ -22,7 +22,7 @@ registry names yourself; those are the maintainer's decisions.
 - CI workflows in `.github/workflows/` run the gate only; the release workflow runs on a `v*` tag or by hand, builds only (binaries as workflow artifacts), and has no publish step.
 
 - Conformance: dev-flow
-- Development flow: this repo follows [HQ dev-flow](https://github.com/evocaslab/hq/blob/main/practices/dev-flow.md)
+- Development flow: this repo follows [HQ practices/dev-flow.md](https://hq.evocaslab.com/id/P-d3vf1/dev-flow)
   (kind: CLI tool; tiers T0 to T4, landing through the pull request gate, release build on a `v*` tag); its path is the
   Atlas model `docs/architecture/dev-flow/`.
 - T0 commit: the `prek` commit hooks. T1 push: `just q-check`, advisory. T2 landing: a pull request with the required
@@ -50,4 +50,4 @@ This repo keeps no `docs/backlog/B-*.md` files: its tasks live in HQ's backlog (
 exported at `975d8552a072596ece3aa9112c21a35776338c2a`). Pick, claim, note, file and close them with the `hq` MCP (`backlog_next`,
 `backlog_file`, `backlog_done`) or `hq backlog`; the `no-backlog-files` hook refuses an item file. The old
 text of an item: `git show 975d8552a072596ece3aa9112c21a35776338c2a:docs/backlog/<id>.md`. Practice:
-[tasks-in-hq](https://github.com/evocaslab/hq/blob/main/practices/tasks-in-hq.md).
+[tasks-in-hq](https://hq.evocaslab.com/id/P-s0srp/tasks-in-hq).

@@ -1,5 +1,5 @@
 # Brand source of truth for svgward (name decided 2026-11-23, hq#175; the GitHub repo is still svg-safe until renamed).
-# Copied from evocaslab/hq docs/design/tool-brands/svgward/. The name lives in brand.config.json; texts below repeat it
+# Copied from HQ's tool brand kits. The name lives in brand.config.json; texts below repeat it
 # only where a sentence needs it (see ../BRAND.md).
 schema: 1
 profile: cli
