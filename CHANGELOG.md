@@ -3,7 +3,7 @@
 All notable changes to svgward. The format follows Keep a Changelog; versions follow semantic versioning. The
 `--json` outputs carry `schema_version`, bumped only when a key is removed, renamed or retyped.
 
-## Unreleased
+## Unreleased (0.4.0)
 
 ### Added
 
