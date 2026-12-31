@@ -78,7 +78,8 @@ Windows binaries in the `release` workflow (kept as workflow artifacts).
 Exit codes: 0 clean (or every file fixed), 1 a finding or a refused file, 2 usage error or an input that cannot be read
 (could not check). With several files, 2 wins over 1.
 
-Other tools and when to pick one instead: [WHY.md](WHY.md).
+Other tools and when to pick one instead: [WHY.md](WHY.md) (including
+[when to pick vector or raster](WHY.md#vector-or-raster)).
 
 Policy: [docs/policy.md](docs/policy.md). Serving headers (CSP, `nosniff`) are the other half of the rule and are not
 this tool's job. Design: [ARCHITECTURE.md](ARCHITECTURE.md), [user stories](docs/user-stories.md),

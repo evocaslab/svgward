@@ -12,6 +12,60 @@ removes it or refuses the file.
 - You only want smaller files from your own designers. Use an optimizer.
 - You must read SVG from a pipe. `svgward` takes file paths.
 
+## Vector or raster
+
+A vector image (SVG) is an XML document that describes geometric shapes, paths, curves and text
+([W3C SVG 2 Introduction](https://www.w3.org/TR/SVG2/intro.html)). A raster image (PNG, JPEG, WebP, AVIF) stores a
+fixed grid of coloured pixels
+([W3C PNG](https://www.w3.org/TR/png-3/),
+[MDN Image types](https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Formats/Image_types)).
+
+Pick **vector (SVG)** for logos, icons, diagrams and charts
+([MDN Image types](https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Formats/Image_types)):
+
+- **Sharp at any size.** Geometry is drawn at the display's resolution instead of stretching a pixel grid
+  ([W3C SVG 2 Introduction](https://www.w3.org/TR/SVG2/intro.html),
+  [MDN Vector graphics](https://developer.mozilla.org/en-US/docs/Learn/HTML/Multimedia_and_embedding/Adding_vector_graphics_to_the_web)).
+- **Small for geometric shapes.** A few paths take hundreds of bytes and replace separate pixel exports for each screen
+  density
+  ([MDN Vector graphics](https://developer.mozilla.org/en-US/docs/Learn/HTML/Multimedia_and_embedding/Adding_vector_graphics_to_the_web)).
+- **Searchable and read aloud.** `<text>`, `<title>` and `<desc>` stay real text in the DOM, exposed to search and
+  assistive technology ([W3C SVG 2 Text](https://www.w3.org/TR/SVG2/text.html),
+  [W3C SVG-AAM](https://www.w3.org/TR/svg-aam-1.0/)).
+- **Themes by CSS.** Fills and strokes follow CSS rules such as `currentColor` and
+  `@media (prefers-color-scheme: dark)` ([W3C SVG 2 Styling](https://www.w3.org/TR/SVG2/styling.html),
+  [MDN SVG and CSS](https://developer.mozilla.org/en-US/docs/Web/SVG/Tutorials/SVG_from_scratch/SVG_and_CSS)), as in
+  `brand/logo-mark.svg` and `brand/logo-mark-mono.svg`.
+- **Readable diffs.** Because SVG is XML text ([W3C SVG 2 Introduction](https://www.w3.org/TR/SVG2/intro.html)),
+  version control shows which path, colour or label changed (`cat brand/logo-mark.svg`).
+
+Pick **raster** for photos, textures and screenshots. Continuous tones and dense pixel detail compress far better as
+pixel grids (AVIF, WebP or JPEG for photos; PNG for lossless screenshots and sharp UI captures) than as thousands of
+vector paths
+([MDN Image types](https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Formats/Image_types),
+[MDN Vector graphics](https://developer.mozilla.org/en-US/docs/Learn/HTML/Multimedia_and_embedding/Adding_vector_graphics_to_the_web)).
+
+Vector carries two costs:
+
+- **It is a document a browser can run.** SVG defines `<script>`, DOM event handlers, CSS and external references
+  ([W3C SVG 2 Interactivity](https://www.w3.org/TR/SVG2/interact.html),
+  [W3C SVG 2 Styling](https://www.w3.org/TR/SVG2/styling.html)). Opened as a document or inlined in HTML, a browser
+  can run its scripts. That is why `svgward` exists. If you do not need vector features, turning untrusted uploads into
+  PNG removes the scripts for the reader; the converter still reads the hostile file, so limit its time and memory.
+- **Detail makes it larger and slower.** Every path adds markup to parse and geometry to rasterise, so a very detailed
+  SVG can be larger and slower to render than a PNG
+  ([MDN Vector graphics](https://developer.mozilla.org/en-US/docs/Learn/HTML/Multimedia_and_embedding/Adding_vector_graphics_to_the_web)).
+
+In this repository, the scalable, light/dark-themed mark (`brand/logo-mark.svg`) is 468 bytes,
+`brand/logo-full-en.svg` keeps its wordmark as `<text>` in 760 bytes, and `brand/generated/banner.svg` converts every
+letter to vector paths and grows to 13,663 bytes. Measure them alongside the pre-rendered PNG exports of the same mark
+(32×32, 512×512 and 1024×1024):
+
+```bash
+wc -c brand/logo-mark.svg brand/logo-full-en.svg brand/generated/banner.svg \
+  brand/generated/png/favicon-32.png brand/generated/png/icon-512.png brand/generated/png/avatar-1024.png
+```
+
 ## Compared with
 
 Checked on 2026-12-31.
@@ -50,6 +104,14 @@ Opened on 2026-12-31:
 - [pbcsvgsanitize](https://pkg.go.dev/go.privatebychoice.com/pbcsvgsanitize) and its
   [command](https://pkg.go.dev/go.privatebychoice.com/pbcsvgsanitize/cmd/svgsanitize).
 - [resvg](https://github.com/linebender/resvg).
+- W3C [SVG 2](https://www.w3.org/TR/SVG2/) ([Introduction](https://www.w3.org/TR/SVG2/intro.html),
+  [Styling](https://www.w3.org/TR/SVG2/styling.html), [Text](https://www.w3.org/TR/SVG2/text.html),
+  [Interactivity](https://www.w3.org/TR/SVG2/interact.html)),
+  [SVG Accessibility API Mappings 1.0](https://www.w3.org/TR/svg-aam-1.0/) and
+  [PNG (Third Edition)](https://www.w3.org/TR/png-3/).
+- MDN [Image file type and format guide](https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Formats/Image_types),
+  [Adding vector graphics to the web](https://developer.mozilla.org/en-US/docs/Learn/HTML/Multimedia_and_embedding/Adding_vector_graphics_to_the_web)
+  and [SVG and CSS](https://developer.mozilla.org/en-US/docs/Web/SVG/Tutorials/SVG_from_scratch/SVG_and_CSS).
 
 The candidates came from web research and from GitHub repository searches for "svg sanitizer cli", "svg security scanner check
 scripts" and "svg sanitize rust". Only pages that were opened are
