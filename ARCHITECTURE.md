@@ -11,7 +11,7 @@ Reviewed against the code on 2026-12-01.
 ```text
 user / CI / AI agent --(svgward check|fix FILE...)--> svgward --(optional --optimize)--> svgo (external command)
                                                         |
-                                                        +--> findings on stdout, exit 0/1; fixed SVG on disk
+                                                        +--> findings on stdout, exit 0/1/2; fixed SVG on disk
 ```
 
 No network, no service, no state: files in, findings and rewritten files out.
@@ -25,7 +25,7 @@ file text -> entity pre-check (refuses <!ENTITY: XXE, billion laughs)
           -> walk: every element, attribute and namespace against the allowlist
                    href / url() / CSS checked by the rules in rules.rs
           -> findings
-check: print one line per finding, exit 1 on any
+check: print one line per finding, exit 1 on any; an input that cannot be read exits 2 (check, fix, theme)
 fix:   sanitize() drops every finding, serialises, re-inspects; --optimize runs svgo then checks again
 ```
 

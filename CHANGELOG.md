@@ -12,6 +12,8 @@ All notable changes to svgward. The format follows Keep a Changelog; versions fo
 
 ### Changed
 
+- `check`, `fix` and `theme` exit 2 ("could not check"), not 1, when an input cannot be read (missing, a folder, no
+  permission). With several files, 2 wins over 1. Text and `--json` output are unchanged.
 - A file of over 10,000 plain elements is refused as "holds over 10000 elements", no longer in the words of `<use>`.
 - The `release` workflow cross-builds the macOS (arm64) binary on Linux with cargo-zigbuild; no macOS runner is needed.
 

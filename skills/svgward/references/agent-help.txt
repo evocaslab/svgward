@@ -19,7 +19,9 @@ Commands
 Exit codes
   0  check: no file has a finding; fix/theme: every file was written or already clean/unchanged
   1  check: a file has a finding or was refused; fix/theme: a file was refused (left unchanged)
-  2  usage error (unknown option or profile, missing FILE, bad --map, bad svgward.toml)
+  2  usage error (unknown option or profile, missing FILE, bad --map, bad svgward.toml), or could not check: a FILE
+     cannot be read (missing, a folder, no permission). The other files are still handled, and 2 wins over 1.
+     In --json and text output that file is "refused" with "unreadable: ..."
 
 --json output (one object on stdout)
   check: {"schema_version": 1, "command": "check",

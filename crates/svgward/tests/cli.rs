@@ -44,6 +44,43 @@ fn usage_errors_exit_2() {
 }
 
 #[test]
+fn an_unreadable_input_exits_2() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let good = write(dir.path(), "good.svg", &corpus("benign"));
+    let bad = write(dir.path(), "bad.svg", &corpus("attack:script"));
+    let missing = dir.path().join("missing.svg").to_string_lossy().into_owned();
+    let folder = dir.path().to_string_lossy().into_owned();
+    for command in [&["check"][..], &["fix"], &["fix", "--dry-run"], &["theme", "--map", "#111=#eee"]] {
+        for input in [&missing, &folder] {
+            let (code, stdout, _) = run(&[command, &[input.as_str()]].concat());
+            assert_eq!(code, 2, "{command:?} {input}: {stdout}");
+            assert!(stdout.contains("refused: unreadable:"), "{stdout}");
+        }
+        // 2 wins over a finding, whatever the order, and the other files are still handled
+        for files in [[&missing, &bad, &good], [&bad, &good, &missing]] {
+            let files = files.map(String::as_str);
+            let (code, stdout, _) = run(&[command, &["--json"], &files].concat());
+            assert_eq!(code, 2, "{command:?}: {stdout}");
+            let doc: Value = serde_json::from_str(&stdout).expect("JSON");
+            assert_eq!(doc["files"].as_array().expect("files").len(), 3, "{stdout}");
+        }
+        write(dir.path(), "bad.svg", &corpus("attack:script")); // `fix` cleaned it
+    }
+}
+
+#[test]
+fn a_file_that_is_read_and_refused_exits_1() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let latin = dir.path().join("latin.svg");
+    std::fs::write(&latin, b"<svg>\xff</svg>").expect("write");
+    let latin = latin.to_string_lossy().into_owned();
+    for command in [&["check"][..], &["fix"], &["theme", "--map", "#111=#eee"]] {
+        let (code, stdout, _) = run(&[command, &[latin.as_str()]].concat());
+        assert_eq!(code, 1, "{command:?}: {stdout}");
+    }
+}
+
+#[test]
 fn fix_refuses_and_leaves_the_file_unchanged() {
     let dir = tempfile::tempdir().expect("tempdir");
     let text = corpus("attack:xxe");
