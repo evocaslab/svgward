@@ -1,5 +1,6 @@
 //! The `svgward` command: `check`, `fix` and `agent-help`, with the same output, `--json` shapes and exit codes as
-//! the Python version (exit 0 clean, 1 findings or refused, 2 usage error).
+//! the Python version (exit 0 clean, 1 findings or refused, 2 usage error), except that an input which cannot be
+//! read exits 2.
 
 use std::fmt::Write as _;
 use std::io::Write as _;
@@ -41,7 +42,9 @@ Commands
 Exit codes
   0  check: no file has a finding; fix/theme: every file was written or already clean/unchanged
   1  check: a file has a finding or was refused; fix/theme: a file was refused (left unchanged)
-  2  usage error (unknown option or profile, missing FILE, bad --map, bad svgward.toml)
+  2  usage error (unknown option or profile, missing FILE, bad --map, bad svgward.toml), or could not check: a FILE
+     cannot be read (missing, a folder, no permission). The other files are still handled, and 2 wins over 1.
+     In --json and text output that file is "refused" with "unreadable: ..."
 
 --json output (one object on stdout)
   check: {"schema_version": 1, "command": "check",
@@ -234,11 +237,10 @@ pub fn main() -> ExitCode {
             let how = Theming { target: target.as_deref(), maps: &parsed_maps, mode, dry_run, as_json };
             theme(&files, &how, &mut out)
         }
-        Cmd::AgentHelp => out.write_all(AGENT_HELP.as_bytes()).map(|()| true),
+        Cmd::AgentHelp => out.write_all(AGENT_HELP.as_bytes()).map(|()| Outcome::Clean),
     };
     match result {
-        Ok(true) => ExitCode::SUCCESS,
-        Ok(false) => ExitCode::from(1),
+        Ok(outcome) => outcome.into(),
         Err(err) => {
             let _ = writeln!(std::io::stderr(), "svgward: {err}");
             ExitCode::from(1)
@@ -284,12 +286,53 @@ fn utf8_error(bytes: &[u8], err: &std::str::Utf8Error) -> String {
     format!("'utf-8' codec can't decode {what}: {reason}")
 }
 
+/// What a run over the files came to, the worse outcome last: it is the exit code of the run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Outcome {
+    /// Exit 0.
+    Clean,
+    /// Exit 1: a finding, or a file refused.
+    Found,
+    /// Exit 2: an input could not be read, so it was not checked.
+    Unread,
+}
+
+impl From<Outcome> for ExitCode {
+    fn from(outcome: Outcome) -> Self {
+        match outcome {
+            Outcome::Clean => Self::SUCCESS,
+            Outcome::Found => Self::from(1),
+            Outcome::Unread => Self::from(2),
+        }
+    }
+}
+
+/// Why one file was not handled: what to print, and the outcome it gives the run.
+struct Failure {
+    why: Refused,
+    outcome: Outcome,
+}
+
+impl From<Refused> for Failure {
+    fn from(why: Refused) -> Self {
+        Self { why, outcome: Outcome::Found }
+    }
+}
+
+/// The bytes of a requested input; one that cannot be read is not a finding.
+fn read_bytes(path: &Path) -> Result<Vec<u8>, Failure> {
+    std::fs::read(path).map_err(|err| Failure {
+        why: Refused(format!("unreadable: {}", os_error(&err, path))),
+        outcome: Outcome::Unread,
+    })
+}
+
 /// The file's text with newlines read as Python's universal newlines mode read them.
-fn read(path: &Path) -> Result<String, Refused> {
-    let bytes = std::fs::read(path).map_err(|err| Refused(format!("unreadable: {}", os_error(&err, path))))?;
+fn read(path: &Path) -> Result<String, Failure> {
+    let bytes = read_bytes(path)?;
     let text = match std::str::from_utf8(&bytes) {
         Ok(text) => text,
-        Err(err) => return Err(Refused(format!("unreadable: {}", utf8_error(&bytes, &err)))),
+        Err(err) => return Err(Refused(format!("unreadable: {}", utf8_error(&bytes, &err))).into()),
     };
     Ok(text.replace("\r\n", "\n").replace('\r', "\n"))
 }
@@ -342,14 +385,22 @@ impl Checking {
     }
 }
 
-fn check(files: &[PathBuf], how: &Checking, as_json: bool, out: &mut impl std::io::Write) -> std::io::Result<bool> {
+fn check(files: &[PathBuf], how: &Checking, as_json: bool, out: &mut impl std::io::Write) -> std::io::Result<Outcome> {
     let mut bad = 0;
+    let mut outcome = Outcome::Clean;
     let mut rows = Vec::new();
     for path in files {
-        let (status, findings) = match read(path).and_then(|text| how.findings(path, &text)) {
+        let checked = read(path).and_then(|text| how.findings(path, &text).map_err(Failure::from));
+        let (status, findings) = match checked {
             Ok(findings) if findings.is_empty() => ("clean", findings),
-            Ok(findings) => ("findings", findings),
-            Err(err) => ("refused", vec![format!("refused: {err}")]),
+            Ok(findings) => {
+                outcome = outcome.max(Outcome::Found);
+                ("findings", findings)
+            }
+            Err(failure) => {
+                outcome = outcome.max(failure.outcome);
+                ("refused", vec![format!("refused: {}", failure.why)])
+            }
         };
         if !as_json {
             for finding in &findings {
@@ -365,7 +416,7 @@ fn check(files: &[PathBuf], how: &Checking, as_json: bool, out: &mut impl std::i
     } else {
         writeln!(out, "svgward: {} files, {bad} with findings", files.len())?;
     }
-    Ok(bad == 0)
+    Ok(outcome)
 }
 
 /// Run svgo over `input` in a new copy beside `target`, check what it wrote and return it. `target` is not touched and
@@ -398,7 +449,7 @@ fn run_svgo(program: &str, words: &[String], copy: &Path) -> Result<Vec<u8>, Ref
         let stderr: String = stderr.trim().chars().take(200).collect();
         return Err(Refused(format!("svgo failed: {stderr}")));
     }
-    let after = inspect(&read(copy)?)?;
+    let after = inspect(&read(copy).map_err(|failure| failure.why)?)?; // svgo's copy, not a requested input
     if !after.is_empty() {
         return Err(Refused(format!("svgo output has findings: {}", list_repr(&after))));
     }
@@ -471,7 +522,7 @@ struct Fixing<'a> {
 
 /// Write the cleaned file to `target` (optionally through svgo, checked again); return what was removed.
 /// With `dry_run` nothing is written (clap refuses `--dry-run` with `--optimize`).
-fn fix_one(path: &Path, target: &Path, svgo: Option<&str>, dry_run: bool) -> Result<Vec<String>, Refused> {
+fn fix_one(path: &Path, target: &Path, svgo: Option<&str>, dry_run: bool) -> Result<Vec<String>, Failure> {
     let (clean, removed) = sanitize(&read(path)?)?;
     if dry_run {
         return Ok(removed);
@@ -480,11 +531,7 @@ fn fix_one(path: &Path, target: &Path, svgo: Option<&str>, dry_run: bool) -> Res
     let content = match svgo {
         // a file with nothing to remove goes to svgo as it is
         Some(svgo) => {
-            let input = if changed {
-                clean.into_bytes()
-            } else {
-                std::fs::read(path).map_err(|err| Refused(format!("unreadable: {}", os_error(&err, path))))?
-            };
+            let input = if changed { clean.into_bytes() } else { read_bytes(path)? };
             Some(optimize(target, &input, svgo)?)
         }
         None => changed.then(|| clean.into_bytes()),
@@ -495,13 +542,16 @@ fn fix_one(path: &Path, target: &Path, svgo: Option<&str>, dry_run: bool) -> Res
     Ok(removed)
 }
 
-fn fix(files: &[PathBuf], how: &Fixing<'_>, out: &mut impl std::io::Write) -> std::io::Result<bool> {
+fn fix(files: &[PathBuf], how: &Fixing<'_>, out: &mut impl std::io::Write) -> std::io::Result<Outcome> {
     let as_json = how.as_json;
     let mut refused = 0;
+    let mut outcome = Outcome::Clean;
     let mut rows = Vec::new();
     for path in files {
         match fix_one(path, how.target.unwrap_or(path), how.svgo, how.dry_run) {
-            Err(err) => {
+            Err(failure) => {
+                outcome = outcome.max(failure.outcome);
+                let err = failure.why;
                 if !as_json {
                     writeln!(out, "{}: refused: {err}", shown(path))?;
                 }
@@ -526,7 +576,7 @@ fn fix(files: &[PathBuf], how: &Fixing<'_>, out: &mut impl std::io::Write) -> st
         let summary = FixSummary { files: files.len(), refused, dry_run: how.dry_run };
         emit(out, &Report { schema_version: SCHEMA_VERSION, command: "fix", files: rows, summary })?;
     }
-    Ok(refused == 0)
+    Ok(outcome)
 }
 
 /// How `theme` runs: the `--out` target, colour mappings, mode, `--dry-run`, `--json`.
@@ -544,7 +594,7 @@ fn theme_one(
     maps: &[(String, String)],
     mode: ThemeMode,
     dry_run: bool,
-) -> Result<usize, Refused> {
+) -> Result<usize, Failure> {
     let result = recolour(&read(path)?, maps, mode)?;
     if dry_run {
         return Ok(result.changes);
@@ -555,13 +605,16 @@ fn theme_one(
     Ok(result.changes)
 }
 
-fn theme(files: &[PathBuf], how: &Theming<'_>, out: &mut impl std::io::Write) -> std::io::Result<bool> {
+fn theme(files: &[PathBuf], how: &Theming<'_>, out: &mut impl std::io::Write) -> std::io::Result<Outcome> {
     let as_json = how.as_json;
     let mut refused = 0;
+    let mut outcome = Outcome::Clean;
     let mut rows = Vec::new();
     for path in files {
         match theme_one(path, how.target.unwrap_or(path), how.maps, how.mode, how.dry_run) {
-            Err(err) => {
+            Err(failure) => {
+                outcome = outcome.max(failure.outcome);
+                let err = failure.why;
                 if !as_json {
                     writeln!(out, "{}: refused: {err}", shown(path))?;
                 }
@@ -586,5 +639,5 @@ fn theme(files: &[PathBuf], how: &Theming<'_>, out: &mut impl std::io::Write) ->
         let summary = ThemeSummary { files: files.len(), refused, dry_run: how.dry_run };
         emit(out, &Report { schema_version: SCHEMA_VERSION, command: "theme", files: rows, summary })?;
     }
-    Ok(refused == 0)
+    Ok(outcome)
 }

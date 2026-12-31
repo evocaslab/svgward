@@ -74,7 +74,8 @@ size and motion rules to the safety check; a repo picks them by path in `svgward
 In a clone without installing, `cargo run --quiet --` stands for `svgward`. A `v*` tag builds Linux, macOS and
 Windows binaries in the `release` workflow (kept as workflow artifacts).
 
-Exit codes: 0 clean (or every file fixed), 1 a finding or a refused file, 2 usage error.
+Exit codes: 0 clean (or every file fixed), 1 a finding or a refused file, 2 usage error or an input that cannot be read
+(could not check). With several files, 2 wins over 1.
 
 Policy: [docs/policy.md](docs/policy.md). Serving headers (CSP, `nosniff`) are the other half of the rule and are not
 this tool's job. Design: [ARCHITECTURE.md](ARCHITECTURE.md), [user stories](docs/user-stories.md),
