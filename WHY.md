@@ -51,4 +51,6 @@ Opened on 2026-12-31:
   [command](https://pkg.go.dev/go.privatebychoice.com/pbcsvgsanitize/cmd/svgsanitize).
 - [resvg](https://github.com/linebender/resvg).
 
-Found by searches of the web and of GitHub repositories for SVG sanitisers. Other tools may exist.
+The candidates came from web research and from GitHub repository searches for "svg sanitizer cli", "svg security scanner check
+scripts" and "svg sanitize rust". Only pages that were opened are
+listed. Other tools may exist.
