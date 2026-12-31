@@ -400,7 +400,7 @@ struct Part {
 }
 
 /// The one check of `check`: the allowlist, with the profile's class rules when one applies.
-fn record(subject: &str, outcome: &'static str, evidence: String, file: Option<String>) -> Record<'_> {
+fn record<'a>(subject: &'a str, outcome: &'static str, evidence: String, file: Option<String>) -> Record<'a> {
     Record {
         subject,
         check: "svgward-allowlist",
