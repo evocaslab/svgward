@@ -61,6 +61,7 @@ Planned, not promised; the maintainer decides order and dates.
 ```bash
 svgward check FILE...                      # one line per finding; exit 1 on any finding
 svgward check --json FILE...               # one JSON object (schema_version 1)
+svgward check --format check-result FILE... # one check-result/1 record per file
 svgward fix FILE... [--out FILE]           # rewrite in place (or to --out, one file)
 svgward fix --dry-run FILE...              # report what fix would remove; write nothing
 svgward fix FILE --optimize [--svgo CMD]   # then run svgo and check again

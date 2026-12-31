@@ -24,7 +24,7 @@ const JSON_HELP: &str = "Print one JSON object (schema_version, command, files, 
 const AGENT_HELP: &str = r#"svgward agent-help: the contract for AI agents and scripts (schema_version 1)
 
 Commands
-  svgward check [--json] [--profile NAME] [--served-as-image] FILE...
+  svgward check [--json | --format check-result] [--profile NAME] [--served-as-image] FILE...
                                        read-only; report every finding; --profile adds the class rules of
                                        logo|icon|illustration|diagram|upload|animated (else svgward.toml in the
                                        current directory picks them by path glob); their findings start "NAME:"
@@ -45,6 +45,10 @@ Exit codes
   2  usage error (unknown option or profile, missing FILE, bad --map, bad svgward.toml), or could not check: a FILE
      cannot be read (missing, a folder, no permission). The other files are still handled, and 2 wins over 1.
      In --json and text output that file is "refused" with "unreadable: ..."
+
+--format check-result (check): one check-result/1 record per file, one JSON object per line: check
+  "svgward-allowlist", outcome pass | fail | error (not read, or a bad svgward.toml), part {"kind": "file", "id": path}.
+  Exit codes are unchanged.
 
 --json output (one object on stdout)
   check: {"schema_version": 1, "command": "check",
@@ -96,6 +100,9 @@ enum Cmd {
         served_as_image: bool,
         #[arg(long = "json", help = JSON_HELP)]
         as_json: bool,
+        /// Print one `check-result/1` record per file instead of text lines.
+        #[arg(long, value_parser = ["check-result"], conflicts_with = "as_json")]
+        format: Option<String>,
     },
     /// Drop what is not allowed and write the file; refuse (exit 1, file unchanged) what cannot be fixed.
     Fix {
@@ -197,16 +204,25 @@ pub fn main() -> ExitCode {
     let cli = Cli::parse();
     let mut out = std::io::stdout().lock();
     let result = match cli.command {
-        Cmd::Check { files, profile, served_as_image, as_json } => {
+        Cmd::Check { files, profile, served_as_image, as_json, format } => {
+            let records = format.is_some();
             let config = match load_config() {
                 Ok(config) => config,
                 Err(err) => {
+                    if records {
+                        let _ = write_record(&mut out, &record(&subject(), "error", err.clone(), None));
+                    }
                     let _ = writeln!(std::io::stderr(), "svgward: {err}");
                     return ExitCode::from(2);
                 }
             };
             let how = Checking { config, profile: profile.as_deref().and_then(Profile::from_name), served_as_image };
-            check(&files, &how, as_json, &mut out)
+            let shape = match (records, as_json) {
+                (true, _) => Shape::Records,
+                (false, true) => Shape::Json,
+                (false, false) => Shape::Text,
+            };
+            check(&files, &how, shape, &mut out)
         }
         Cmd::Fix { files, out: target, optimize, svgo, dry_run, as_json } => {
             if target.is_some() && files.len() != 1 {
@@ -363,6 +379,51 @@ fn load_config() -> Result<Config, String> {
     }
 }
 
+/// A `check-result/1` record (evocaslab/ommascore `docs/spec.md`), one JSON line of `--format check-result`.
+#[derive(Serialize)]
+struct Record<'a> {
+    subject: &'a str,
+    check: &'static str,
+    outcome: &'static str,
+    weight: u8,
+    confidence: u8,
+    checker: &'static str,
+    evidence: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    part: Option<Part>,
+}
+
+#[derive(Serialize)]
+struct Part {
+    kind: &'static str,
+    id: String,
+}
+
+/// The one check of `check`: the allowlist, with the profile's class rules when one applies.
+fn record(subject: &str, outcome: &'static str, evidence: String, file: Option<String>) -> Record<'_> {
+    Record {
+        subject,
+        check: "svgward-allowlist",
+        outcome,
+        weight: 90,
+        confidence: 90,
+        checker: concat!("svgward ", env!("CARGO_PKG_VERSION")),
+        evidence,
+        part: file.map(|id| Part { kind: "file", id }),
+    }
+}
+
+/// The name of the current directory: what the records are about.
+fn subject() -> String {
+    let cwd = std::env::current_dir().ok();
+    cwd.as_deref().and_then(Path::file_name).map_or_else(|| ".".to_owned(), |n| n.to_string_lossy().into_owned())
+}
+
+fn write_record(out: &mut impl std::io::Write, record: &Record<'_>) -> std::io::Result<()> {
+    serde_json::to_writer(&mut *out, record).map_err(std::io::Error::other)?;
+    writeln!(out)
+}
+
 /// How `check` chooses each file's rules: `--profile`, `--served-as-image` and `svgward.toml`.
 struct Checking {
     config: Config,
@@ -385,12 +446,21 @@ impl Checking {
     }
 }
 
-fn check(files: &[PathBuf], how: &Checking, as_json: bool, out: &mut impl std::io::Write) -> std::io::Result<Outcome> {
+/// What `check` prints.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Shape {
+    Text,
+    Json,
+    Records,
+}
+
+fn check(files: &[PathBuf], how: &Checking, shape: Shape, out: &mut impl std::io::Write) -> std::io::Result<Outcome> {
     let mut bad = 0;
     let mut outcome = Outcome::Clean;
     let mut rows = Vec::new();
     for path in files {
         let checked = read(path).and_then(|text| how.findings(path, &text).map_err(Failure::from));
+        let unread = matches!(&checked, Err(failure) if failure.outcome == Outcome::Unread);
         let (status, findings) = match checked {
             Ok(findings) if findings.is_empty() => ("clean", findings),
             Ok(findings) => {
@@ -402,19 +472,33 @@ fn check(files: &[PathBuf], how: &Checking, as_json: bool, out: &mut impl std::i
                 ("refused", vec![format!("refused: {}", failure.why)])
             }
         };
-        if !as_json {
-            for finding in &findings {
-                writeln!(out, "{}: {finding}", shown(path))?;
+        match shape {
+            Shape::Text => {
+                for finding in &findings {
+                    writeln!(out, "{}: {finding}", shown(path))?;
+                }
             }
+            Shape::Records => {
+                let (result, evidence) = match status {
+                    "clean" => ("pass", "no finding".to_owned()),
+                    // a file that could not be read was not checked: that is not a finding
+                    _ if unread => ("error", findings.join("; ")),
+                    _ => ("fail", findings.join("; ")),
+                };
+                write_record(out, &record(&subject(), result, evidence, Some(shown(path))))?;
+            }
+            Shape::Json => {}
         }
         bad += usize::from(!findings.is_empty());
         rows.push(CheckRow { path: shown(path), status, findings });
     }
-    if as_json {
-        let summary = CheckSummary { files: files.len(), with_findings: bad };
-        emit(out, &Report { schema_version: SCHEMA_VERSION, command: "check", files: rows, summary })?;
-    } else {
-        writeln!(out, "svgward: {} files, {bad} with findings", files.len())?;
+    match shape {
+        Shape::Json => {
+            let summary = CheckSummary { files: files.len(), with_findings: bad };
+            emit(out, &Report { schema_version: SCHEMA_VERSION, command: "check", files: rows, summary })?;
+        }
+        Shape::Text => writeln!(out, "svgward: {} files, {bad} with findings", files.len())?,
+        Shape::Records => {}
     }
     Ok(outcome)
 }

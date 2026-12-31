@@ -9,6 +9,8 @@ All notable changes to svgward. The format follows Keep a Changelog; versions fo
 
 - `check --profile logo|icon|illustration|diagram|upload|animated` (and `--served-as-image`) adds the rules of the
   SVG's class; `svgward.toml` picks profiles by path glob (docs/profiles.md). Without either, `check` is unchanged.
+- `check --format check-result` prints one `check-result/1` record per file (JSON lines); a file that cannot be
+  read is an `error` record.
 
 ### Changed
 

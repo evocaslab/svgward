@@ -309,3 +309,34 @@ fn theme_json_dry_run_and_usage_errors() {
     assert_eq!(run(&["theme", &src, "--map", "  =#eee"]).0, 2);
     assert_eq!(run(&["theme", &src, "--map", "#111="]).0, 2);
 }
+
+fn records(stdout: &str) -> Vec<(String, String)> {
+    stdout
+        .lines()
+        .map(|line| {
+            let record: Value = serde_json::from_str(line).expect("one JSON object per line");
+            assert_eq!(record["check"], "svgward-allowlist", "{line}");
+            let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
+            (text(&record["outcome"]), text(&record["part"]["id"]))
+        })
+        .collect()
+}
+
+#[test]
+fn check_prints_one_record_per_file() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let good = write(dir.path(), "good.svg", &corpus("benign"));
+    let bad = write(dir.path(), "bad.svg", &corpus("attack:script"));
+    let missing = dir.path().join("missing.svg").to_string_lossy().into_owned();
+    let format = ["check", "--format", "check-result"];
+
+    let (code, stdout, _) = run(&[&format[..], &[&good, &bad]].concat());
+    assert_eq!(code, 1, "{stdout}");
+    assert_eq!(records(&stdout), [("pass".to_owned(), good.clone()), ("fail".to_owned(), bad)]);
+
+    let (code, stdout, _) = run(&[&format[..], &[&missing]].concat());
+    assert_eq!(code, 2, "{stdout}");
+    assert_eq!(records(&stdout), [("error".to_owned(), missing)]);
+
+    assert_eq!(run(&[&format[..], &["--json", &good]].concat()).0, 2);
+}

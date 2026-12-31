@@ -1,7 +1,7 @@
 svgward agent-help: the contract for AI agents and scripts (schema_version 1)
 
 Commands
-  svgward check [--json] [--profile NAME] [--served-as-image] FILE...
+  svgward check [--json | --format check-result] [--profile NAME] [--served-as-image] FILE...
                                        read-only; report every finding; --profile adds the class rules of
                                        logo|icon|illustration|diagram|upload|animated (else svgward.toml in the
                                        current directory picks them by path glob); their findings start "NAME:"
@@ -22,6 +22,10 @@ Exit codes
   2  usage error (unknown option or profile, missing FILE, bad --map, bad svgward.toml), or could not check: a FILE
      cannot be read (missing, a folder, no permission). The other files are still handled, and 2 wins over 1.
      In --json and text output that file is "refused" with "unreadable: ..."
+
+--format check-result (check): one check-result/1 record per file, one JSON object per line: check
+  "svgward-allowlist", outcome pass | fail | error (not read, or a bad svgward.toml), part {"kind": "file", "id": path}.
+  Exit codes are unchanged.
 
 --json output (one object on stdout)
   check: {"schema_version": 1, "command": "check",
