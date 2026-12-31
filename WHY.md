@@ -50,8 +50,8 @@ Vector carries two costs:
 - **It is a document a browser can run.** SVG defines `<script>`, DOM event handlers, CSS and external references
   ([W3C SVG 2 Interactivity](https://www.w3.org/TR/SVG2/interact.html),
   [W3C SVG 2 Styling](https://www.w3.org/TR/SVG2/styling.html)). Opened as a document or inlined in HTML, a browser
-  executes it — which is why `svgward` exists, and why rasterising untrusted uploads to PNG is safe when you do not
-  need vector features.
+  can run its scripts. That is why `svgward` exists. If you do not need vector features, turning untrusted uploads into
+  PNG removes the scripts for the reader; the converter still reads the hostile file, so limit its time and memory.
 - **Detail makes it larger and slower.** Every path adds markup to parse and geometry to rasterise, so a very detailed
   SVG can be larger and slower to render than a PNG
   ([MDN Vector graphics](https://developer.mozilla.org/en-US/docs/Learn/HTML/Multimedia_and_embedding/Adding_vector_graphics_to_the_web)).
