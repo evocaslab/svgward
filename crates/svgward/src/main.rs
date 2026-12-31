@@ -227,7 +227,7 @@ pub fn main() -> ExitCode {
         Cmd::Fix { files, out: target, optimize, svgo, dry_run, as_json } => {
             if target.is_some() && files.len() != 1 {
                 let _ = writeln!(std::io::stderr(), "--out takes exactly one file");
-                return ExitCode::from(1);
+                return ExitCode::from(2);
             }
             let how = Fixing { target: target.as_deref(), svgo: optimize.then_some(svgo.as_str()), dry_run, as_json };
             fix(&files, &how, &mut out)

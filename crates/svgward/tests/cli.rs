@@ -146,13 +146,14 @@ fn fix_writes_out() {
     let dir = tempfile::tempdir().expect("tempdir");
     let text = corpus("attack:onload");
     let src = write(dir.path(), "in.svg", &text);
+    let other = write(dir.path(), "other.svg", &corpus("benign"));
     let out = dir.path().join("out.svg").to_string_lossy().into_owned();
     let (code, stdout, _) = run(&["fix", &src, "--out", &out]);
     assert_eq!(code, 0, "{stdout}");
     assert!(!std::fs::read_to_string(&out).expect("out").contains("onload"));
     assert_eq!(std::fs::read_to_string(&src).expect("src"), text);
-    let (code, _, output) = run(&["fix", &src, &src, "--out", &out]);
-    assert_eq!(code, 1);
+    let (code, _, output) = run(&["fix", &src, &other, "--out", &out]);
+    assert_eq!(code, 2);
     assert!(String::from_utf8_lossy(&output.stderr).contains("--out takes exactly one file"));
 }
 
