@@ -257,6 +257,19 @@ mod tests {
     }
 
     #[test]
+    fn refuses_empty_source_colour() {
+        let maps = vec![("  ".to_owned(), "#eee".to_owned())];
+        let err = recolour(TWO_COLOUR, &maps, ThemeMode::Media).expect_err("empty source refused");
+        assert_eq!(err.0, "empty source colour");
+    }
+
+    #[test]
+    fn refuses_empty_mappings() {
+        let err = recolour(TWO_COLOUR, &[], ThemeMode::Media).expect_err("empty mappings refused");
+        assert_eq!(err.0, "no colour mappings given");
+    }
+
+    #[test]
     fn rejects_unsafe_target_colours() {
         assert!(is_safe_colour("#eee"));
         assert!(is_safe_colour("currentColor"));
