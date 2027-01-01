@@ -117,6 +117,22 @@ fn fix_through_a_link_replaces_the_linked_file() {
     assert!(!std::fs::read_to_string(&real).expect("real").contains("onload"));
 }
 
+#[cfg(unix)]
+#[test]
+fn fix_out_through_a_dangling_link_writes_the_target() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let src = write(dir.path(), "in.svg", &corpus("attack:onload"));
+    let target = dir.path().join("target.svg");
+    let link = dir.path().join("link.svg");
+    std::os::unix::fs::symlink(&target, &link).expect("symlink");
+    let (code, stdout, _) = run(&["fix", &src, "--out", &link.to_string_lossy()]);
+    assert_eq!(code, 0, "{stdout}");
+    assert!(link.symlink_metadata().expect("link").is_symlink());
+    let written = std::fs::read_to_string(&target).expect("target");
+    assert!(!written.contains("onload"), "{written}");
+    assert_eq!(run(&["check", &target.to_string_lossy()]).0, 0);
+}
+
 #[test]
 fn a_failed_svgo_leaves_the_file_and_no_copy() {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -362,6 +378,17 @@ fn a_svgo_command_with_an_open_quote_is_refused() {
     let (code, stdout, _) = run(&["fix", &src, "--optimize", "--svgo", "\"unterminated"]);
     assert_eq!(code, 1, "{stdout}");
     assert!(stdout.contains("refused: svgo failed: cannot split"), "{stdout}");
+    assert_eq!(std::fs::read_to_string(&src).expect("src"), text);
+}
+
+#[test]
+fn an_empty_svgo_command_is_refused() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let text = corpus("attack:onload");
+    let src = write(dir.path(), "in.svg", &text);
+    let (code, stdout, _) = run(&["fix", &src, "--optimize", "--svgo", "   "]);
+    assert_eq!(code, 1, "{stdout}");
+    assert!(stdout.contains("refused: svgo failed: empty command"), "{stdout}");
     assert_eq!(std::fs::read_to_string(&src).expect("src"), text);
 }
 
