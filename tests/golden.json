@@ -1791,6 +1791,22 @@
         "output": null,
         "error": "size over 16384 px (None x None)"
       }
+    },
+    {
+      "name": "dos:animation-adds-to-size",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" width='10'><animate attributeName='width' by='1'/></svg>",
+      "check": {
+        "status": "refused",
+        "findings": [
+          "refused: size over 16384 px (10 x None)"
+        ]
+      },
+      "fix": {
+        "status": "refused",
+        "removed": [],
+        "output": null,
+        "error": "size over 16384 px (10 x None)"
+      }
     }
   ]
 }

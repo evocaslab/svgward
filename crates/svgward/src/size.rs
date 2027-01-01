@@ -1,6 +1,7 @@
 //! The canvas a file asks for: the largest width or height its root gets from its attributes, its style, a sheet or an
 //! animation, in px. Relative units and functions are worked out with usual values; what cannot be read counts as
-//! endless. Not read: `zoom`, `scale`, `aspect-ratio`, a font size other than 16 px.
+//! endless, and so does an animation that adds to a size: the sum is not worked out. Not read: `zoom`, `scale`,
+//! `aspect-ratio`, a font size other than 16 px, a timing curve that overshoots its keyframes.
 
 use std::collections::HashMap;
 
@@ -239,12 +240,31 @@ fn px(value: &str, math: &mut Math<'_>) -> f64 {
     }
 }
 
+/// An `animation-composition` other than `replace`: keyframe values then come on top of the size below. What cannot
+/// be read, as a `var()`, counts too.
+fn composes(decl: &Decl) -> bool {
+    let value = decl.value.split('!').next().unwrap_or_default();
+    let replaces = |item: &str| {
+        let item = item.trim().to_ascii_lowercase();
+        ["replace", "initial", "inherit", "unset", "revert", "revert-layer"].contains(&item.as_str())
+    };
+    decl.property.ends_with("animation-composition") && !value.split(',').all(replaces)
+}
+
+/// An animation that may add to what is below it, or to its own last round. `by` without `to` does so by itself.
+fn adds_up(e: &Element) -> bool {
+    let sum = |name| e.get(name).is_some_and(|value| value.trim().eq_ignore_ascii_case("sum"));
+    e.get("by").is_some() || sum("additive") || sum("accumulate")
+}
+
 /// What the file sets that may reach the root.
 #[derive(Default)]
 struct Found {
     decls: Vec<Decl>,
     /// Values of an animated width or height.
     animated: Vec<String>,
+    /// An animation adds to a width or height.
+    added: bool,
     /// An animation changes a class, so any selector may take the root.
     classes_change: bool,
 }
@@ -258,7 +278,8 @@ fn collect(e: &Element, root_child: bool, found: &mut Found) {
         found.classes_change |= name == "class" || name == "id";
         // One with a link may name the root, whatever its place.
         if PROPERTIES.contains(&name.as_str()) && (root_child || e.attrs.iter().any(|a| a.local == "href")) {
-            let values = ["from", "to", "by", "values"].iter().filter_map(|part| e.get(part));
+            found.added |= adds_up(e);
+            let values = ["from", "to", "values"].iter().filter_map(|part| e.get(part));
             found.animated.extend(values.flat_map(|v| v.split(';')).map(str::to_owned));
         }
     }
@@ -282,10 +303,17 @@ pub fn largest(root: &Element) -> f64 {
     for decl in style.iter().chain(&found.decls).filter(|decl| decl.property.starts_with("--")) {
         custom.entry(&decl.property).or_default().push(&decl.value);
     }
-    let sheets = found.decls.iter().filter(|decl| PROPERTIES.contains(&decl.property.as_str()));
     let own = Target::of(root);
     let takes_root = |decl: &Decl| decl.targets.iter().any(|target| own.contains(target));
-    let sheets = sheets.filter(|decl| found.classes_change || takes_root(decl));
+    let reaches_root = |decl: &Decl| found.classes_change || takes_root(decl);
+    // Keyframes are not told from other rules: any size in a sheet may be one the root adds.
+    let sized = found.decls.iter().any(|decl| PROPERTIES.contains(&decl.property.as_str()));
+    let composed = style.iter().any(composes) || found.decls.iter().any(|decl| composes(decl) && reaches_root(decl));
+    if found.added || (sized && composed) {
+        return f64::INFINITY;
+    }
+    let sheets = found.decls.iter().filter(|decl| PROPERTIES.contains(&decl.property.as_str()));
+    let sheets = sheets.filter(|decl| reaches_root(decl));
     let styles = style.iter().filter(|decl| PROPERTIES.contains(&decl.property.as_str()));
     let attributes = ["width", "height"].iter().filter_map(|name| root.get(name));
     let values = sheets.chain(styles).map(|decl| decl.value.as_str()).chain(attributes);

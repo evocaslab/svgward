@@ -23,6 +23,8 @@ All notable changes to svgward. The format follows Keep a Changelog; versions fo
 - `theme` puts the dark-mode `<style>` after the file's own, so its rules win over rules of the same specificity.
 - The size limit refuses a `var()` with several values where it is taken away, divides or meets a negative number; the
   largest value was used there, so a large canvas could pass.
+- The size limit refuses an animation that adds to the root size (`by`, `additive="sum"`, `accumulate="sum"`, or a CSS
+  `animation-composition` other than `replace`); the sum was not counted.
 
 ### Added
 

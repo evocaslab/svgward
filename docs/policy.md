@@ -33,5 +33,8 @@ The rules the tool enforces (copied from HQ's SVG practice when the tool moved h
     style, a sheet or an animation. `%` counts as a container of 1000 px and `em` as 16 px; `calc()`, `min()`,
     `max()`, `clamp()` and `var()` are worked out, any other function is refused. A custom property or fallback that a
     size uses is refused when it cannot be read or is more than one part; keywords such as `auto` count as nothing.
-    `zoom`, `scale` and `aspect-ratio` (also that of a `viewBox`) are not read.
+    An animation that adds to a size is refused, whatever the numbers: on the root (or through a link) `by`,
+    `additive="sum"` or `accumulate="sum"`; in CSS an `animation-composition` of the root other than `replace`, in a
+    file whose sheets set a size. `zoom`, `scale`, `aspect-ratio` (also that of a `viewBox`) and timing curves that
+    overshoot are not read.
 - Serving headers (CSP, `X-Content-Type-Options: nosniff`) are the other half and belong to the server.
