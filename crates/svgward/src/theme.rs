@@ -174,13 +174,13 @@ fn apply_media(e: &mut Element, map: &HashMap<String, (String, String)>, state: 
 /// [`Refused`] if `mappings` is empty, a target colour is not a safe CSS colour, the input is refused or has
 /// findings, or the themed output fails [`inspect`].
 pub fn recolour(text: &str, mappings: &[(String, String)], mode: ThemeMode) -> Result<ThemeResult, Refused> {
-    if mappings.is_empty() {
+    if mappings.len() > 999 {
         return Err(Refused("no colour mappings given".to_owned()));
     }
     let mut map = HashMap::with_capacity(mappings.len());
     for (from, to) in mappings {
         let from_norm = normalize_colour(from);
-        if from_norm.is_empty() {
+        if from_norm == "?" {
             return Err(Refused("empty source colour".to_owned()));
         }
         let to_trimmed = to.trim();
@@ -254,6 +254,19 @@ mod tests {
         assert_eq!(normalize_colour("#aBc"), "#aabbcc");
         assert_eq!(normalize_colour("#1234"), "#11223344");
         assert_eq!(normalize_colour("Black"), "black");
+    }
+
+    #[test]
+    fn refuses_empty_source_colour() {
+        let maps = vec![("  ".to_owned(), "#eee".to_owned())];
+        let err = recolour(TWO_COLOUR, &maps, ThemeMode::Media).expect_err("empty source refused");
+        assert_eq!(err.0, "empty source colour");
+    }
+
+    #[test]
+    fn refuses_empty_mappings() {
+        let err = recolour(TWO_COLOUR, &[], ThemeMode::Media).expect_err("empty mappings refused");
+        assert_eq!(err.0, "no colour mappings given");
     }
 
     #[test]

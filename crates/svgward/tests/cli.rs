@@ -186,6 +186,17 @@ fn a_svgo_that_cannot_start_is_refused_and_leaves_no_copy() {
 }
 
 #[test]
+fn fix_optimize_out_without_file_name_is_refused() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let text = corpus("attack:onload");
+    let src = write(dir.path(), "in.svg", &text);
+    let (code, stdout, _) = run(&["fix", &src, "--optimize", "--out", "."]);
+    assert_eq!(code, 1, "{stdout}");
+    assert!(stdout.contains("refused: unwritable:"), "{stdout}");
+    assert_eq!(std::fs::read_to_string(&src).expect("src"), text);
+}
+
+#[test]
 fn optimize_runs_the_command_and_checks_again() {
     let dir = tempfile::tempdir().expect("tempdir");
     let src = write(dir.path(), "in.svg", &corpus("attack:onload"));
