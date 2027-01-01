@@ -433,8 +433,14 @@ mod tests {
             check(&format!("rect{{animation:a 0.2s, b 2s;animation-iteration-count:5}} {reduced}")),
             vec!["flash risk: a cycle of 0.2 s repeats"]
         );
-        assert!(check(&format!("rect{{animation-duration:0.2s;animation:b 2s 5}} {reduced}")).is_empty());
-        assert!(check(&format!("rect{{animation:b 0.2s 5;animation-duration:2s}} {reduced}")).is_empty());
+        assert_eq!(
+            check(&format!("rect{{animation-duration:0.2s;animation:b 2s 5}} {reduced}")),
+            [] as [std::string::String; 0]
+        );
+        assert_eq!(
+            check(&format!("rect{{animation:b 0.2s 5;animation-duration:2s}} {reduced}")),
+            [] as [std::string::String; 0]
+        );
     }
 
     #[test]
@@ -448,7 +454,7 @@ mod tests {
         ] {
             assert_eq!(check(&format!("rect{{{decl}}}")), missing, "{decl}");
         }
-        assert!(check("rect{transition-property:none;transition-duration:0s}").is_empty());
-        assert!(check("rect{transition-duration:0ms}").is_empty());
+        assert_eq!(check("rect{transition-property:none;transition-duration:0s}"), [] as [std::string::String; 0]);
+        assert_eq!(check("rect{transition-duration:0ms}"), [] as [std::string::String; 0]);
     }
 }
