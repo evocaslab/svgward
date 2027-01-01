@@ -6,7 +6,7 @@ come within a week, and a closed issue is not a verdict on you. Forks are welcom
 ## Set up and check
 
 ```bash
-just q-check   # cargo fmt and clippy, the tests, needs.yaml, zizmor, cargo-deny
+just q-check   # cargo fmt and clippy, the tests, needs.yaml, zizmor, cargo-deny, reuse lint
 ```
 
 CI runs the same `just q-check` on every pull request; the `gate` job must be green before a merge.
