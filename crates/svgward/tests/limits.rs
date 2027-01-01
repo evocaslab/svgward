@@ -90,6 +90,53 @@ fn too_many_references_from_a_sheet_are_refused() {
     assert_eq!(err.0, "over 250000 references to patterns, masks, clip paths and markers");
 }
 
+#[test]
+fn polyline_and_polygon_count_points_even_with_an_empty_d() {
+    let pts = each(0..60, |n| format!("{n},{n} "));
+    for tag in ["polyline", "polygon"] {
+        let shape = |n: usize| format!("<{tag} d=\"\" points=\"{pts}\" marker-mid=\"url(#a{n})\"/>");
+        let body = each(1..=3, |n| format!("<marker id=\"a{n}\">{}</marker>", shape(n - 1)));
+        let doc = svg("", &format!("<marker id=\"a0\"><path/></marker>{body}{}", shape(3)));
+        assert!(refused(&doc), "{tag}");
+        assert!(svgward::sanitize(&doc).is_err(), "{tag} sanitize");
+    }
+}
+
+#[test]
+fn animation_from_to_by_keep_semicolons_in_ids() {
+    for attr in ["from", "to", "by"] {
+        let step = |n: usize| format!("<g><animate attributeName=\"fill\" {attr}=\"url(#a;{n})\"/><path/></g>");
+        let body = each(1..=6, |n| format!("<pattern id=\"a;{n}\">{}</pattern>", step(n - 1).repeat(10)));
+        let doc = svg("", &format!("<pattern id=\"a;0\"><path/></pattern>{body}{}", step(6)));
+        assert!(refused(&doc), "{attr}");
+        assert!(svgward::sanitize(&doc).is_err(), "{attr} sanitize");
+    }
+    let step = |n: usize| format!("<g><animate attributeName=\"fill\" values=\"none;url(#a{n})\"/><path/></g>");
+    let body = each(1..=6, |n| format!("<pattern id=\"a{n}\">{}</pattern>", step(n - 1).repeat(10)));
+    assert!(refused(&svg("", &format!("<pattern id=\"a0\"><path/></pattern>{body}{}", step(6)))));
+}
+
+#[test]
+fn a_cyclic_pattern_clique_is_refused_within_the_step_budget() {
+    let clique = each(0..20, |i| {
+        let fills = each((0..20).filter(|&j| j != i), |j| format!("fill:url(#p{j});"));
+        format!("<pattern id=\"p{i}\" style=\"{fills}\"><rect/></pattern>")
+    });
+    let err = svgward::inspect(&svg("", &clique)).expect_err("refused");
+    assert_eq!(err.0, "patterns, masks, clip paths and markers expand to over 1000000 elements");
+}
+
+#[test]
+fn too_many_inherited_links_in_links_above_are_refused() {
+    // 200 nested painted groups over 1,300 patterns give 260,000 inherited links in a small file.
+    let open = "<g fill=\"url(#p)\">".repeat(200);
+    let patterns = "<pattern/>".repeat(1_300);
+    let close = "</g>".repeat(200);
+    let body = format!("<pattern id=\"p\"/>{open}{patterns}{close}");
+    let err = svgward::inspect(&svg("", &body)).expect_err("refused");
+    assert_eq!(err.0, "over 250000 references to patterns, masks, clip paths and markers");
+}
+
 /// An escape could spell a digit or a function name, so a size with one is not read as a small or unknown word.
 #[test]
 fn an_escaped_root_size_is_refused() {

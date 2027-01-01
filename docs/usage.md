@@ -14,7 +14,7 @@ svgward check --json FILE...               # one JSON object (schema_version 1)
 svgward check --format check-result FILE... # one check-result/1 record per file
 svgward fix FILE... [--out FILE]           # rewrite in place (or to --out, one file)
 svgward fix --dry-run FILE...              # report what fix would remove; write nothing
-svgward fix FILE --optimize [--svgo CMD]   # then run svgo and check again; CMD is `svgo --config svgo.config.mjs`
+svgward fix FILE --optimize [--svgo CMD]   # then run svgo and check again; CMD is `svgo`
 svgward agent-help                         # the contract: commands, exit codes, --json shapes
 svgward check --profile animated FILE      # add one class's rules: profiles.md
 svgward theme FILE... --map FROM=TO...     # recolour for a dark theme (a <style> block, or --replace)

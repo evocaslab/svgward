@@ -7,6 +7,12 @@ All notable changes to svgward. The format follows Keep a Changelog; versions fo
 
 ### Fixed
 
+- `<polyline>` and `<polygon>` count vertices from `points` and `<path>` counts from `d`.
+- Animations read `from`, `to` and `by` as single values instead of splitting them at `;` (only `values` is split).
+- `fix --optimize` defaults `--svgo` to plain `svgo` instead of naming a missing `svgo.config.mjs`.
+- On Windows, `svgward.toml` path globs match paths with a leading `.\` as well as backslashes.
+- The motion rules overlay `animation-duration` and `animation-iteration-count` longhands on `animation` shorthand
+  items in the same rule, and count `transition-property` and `transition-duration` as motion.
 - The motion rules count `<set>` as a SMIL animation.
 - On Windows, `svgward.toml` path globs match paths written with backslashes.
 - The size limit counts a negative `var()` value as negative, so subtracting it no longer hides a large canvas.

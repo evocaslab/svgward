@@ -47,9 +47,12 @@ impl Rule {
     }
 
     fn starts_motion(&self) -> bool {
-        self.decls.iter().any(|(name, value)| {
-            matches!(name.strip_prefix("-webkit-").unwrap_or(name), "animation" | "animation-name" | "transition")
-                && !value.eq_ignore_ascii_case("none")
+        self.decls.iter().any(|(name, value)| match name.strip_prefix("-webkit-").unwrap_or(name) {
+            "animation" | "animation-name" | "transition" | "transition-property" => {
+                !value.eq_ignore_ascii_case("none")
+            }
+            "transition-duration" => has_duration(value),
+            _ => false,
         })
     }
 
@@ -234,7 +237,13 @@ fn count_of(token: &str) -> Option<f64> {
     token.parse::<f64>().ok().filter(|n| n.is_finite())
 }
 
-/// The cycles one block declares, from the shorthand and then the longhands.
+/// A `transition-duration` value that is not `none` and not all zero.
+fn has_duration(value: &str) -> bool {
+    !value.eq_ignore_ascii_case("none")
+        && split_top(value, |c| c == ',').into_iter().any(|t| millis(t, true).is_none_or(|ms| ms > 0.0))
+}
+
+/// The cycles one block declares: each shorthand starts the list and later longhands overlay it.
 fn cycles(rule: &Rule, custom: &HashMap<String, String>) -> Vec<Cycle> {
     let mut found: Vec<Cycle> = Vec::new();
     let (mut durations, mut counts) = (Vec::new(), Vec::new());
@@ -242,6 +251,9 @@ fn cycles(rule: &Rule, custom: &HashMap<String, String>) -> Vec<Cycle> {
         let value = resolve(value, custom, 5);
         match name.strip_prefix("-webkit-").unwrap_or(name) {
             "animation" => {
+                found.clear();
+                durations.clear();
+                counts.clear();
                 for item in split_top(&value, |c| c == ',') {
                     let tokens = split_top(item, char::is_whitespace);
                     found.push(Cycle {
@@ -259,11 +271,14 @@ fn cycles(rule: &Rule, custom: &HashMap<String, String>) -> Vec<Cycle> {
             _ => {}
         }
     }
-    for i in 0..durations.len().max(counts.len()) {
-        found.push(Cycle {
-            duration: durations.get(i % durations.len().max(1)).copied().flatten(),
-            count: counts.get(i % counts.len().max(1)).copied().flatten(),
-        });
+    found.resize_with(found.len().max(durations.len()).max(counts.len()), Cycle::default);
+    for (i, cycle) in found.iter_mut().enumerate() {
+        if let Some(duration) = durations.get(i % durations.len().max(1)).copied().flatten() {
+            cycle.duration = Some(duration);
+        }
+        if let Some(count) = counts.get(i % counts.len().max(1)).copied().flatten() {
+            cycle.count = Some(count);
+        }
     }
     found
 }
@@ -390,4 +405,50 @@ pub fn findings(root: &Element, durations_ms: &[f64]) -> Vec<String> {
         judge.smil(smil);
     }
     judge.findings
+}
+
+#[cfg(test)]
+mod tests {
+    use super::findings;
+    use crate::profile::DURATIONS_MS;
+    use crate::tree;
+
+    fn check(css: &str) -> Vec<String> {
+        let text = format!("<svg xmlns=\"http://www.w3.org/2000/svg\"><style>{css}</style><rect/></svg>");
+        tree::parse(&text).map_or_else(|e| vec![e.0], |p| findings(&p.root, &DURATIONS_MS))
+    }
+
+    #[test]
+    fn shorthand_and_longhands_in_one_rule_merge() {
+        let reduced = "@media (prefers-reduced-motion: reduce){rect{animation:none}}";
+        assert_eq!(
+            check(&format!("rect{{animation:b 0.2s;animation-iteration-count:5}} {reduced}")),
+            vec!["flash risk: a cycle of 0.2 s repeats"]
+        );
+        assert_eq!(
+            check(&format!("rect{{animation:b infinite;animation-duration:0.2s}} {reduced}")),
+            vec!["endless animation: a loop over 5 s needs an end", "flash risk: a cycle of 0.2 s repeats"]
+        );
+        assert_eq!(
+            check(&format!("rect{{animation:a 0.2s, b 2s;animation-iteration-count:5}} {reduced}")),
+            vec!["flash risk: a cycle of 0.2 s repeats"]
+        );
+        assert!(check(&format!("rect{{animation-duration:0.2s;animation:b 2s 5}} {reduced}")).is_empty());
+        assert!(check(&format!("rect{{animation:b 0.2s 5;animation-duration:2s}} {reduced}")).is_empty());
+    }
+
+    #[test]
+    fn transition_longhands_count_as_motion() {
+        let missing = vec!["animation without a prefers-reduced-motion rule"];
+        for decl in [
+            "transition-property:opacity",
+            "transition-duration:0.2s",
+            "-webkit-transition-property:opacity",
+            "-webkit-transition-duration:0.2s",
+        ] {
+            assert_eq!(check(&format!("rect{{{decl}}}")), missing, "{decl}");
+        }
+        assert!(check("rect{transition-property:none;transition-duration:0s}").is_empty());
+        assert!(check("rect{transition-duration:0ms}").is_empty());
+    }
 }

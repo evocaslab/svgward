@@ -283,7 +283,11 @@ impl Graph {
         };
         let shape =
             matches!(e.local.as_str(), "path" | "line" | "polyline" | "polygon" | "rect" | "circle" | "ellipse");
-        let points = vertices(e.get("d").or_else(|| e.get("points")).unwrap_or_default());
+        let points = match e.local.as_str() {
+            "path" => e.get("d").map_or(0, vertices),
+            "polyline" | "polygon" => e.get("points").map_or(0, vertices),
+            _ => 0,
+        };
         let styled = style_vertices(e.get("style").unwrap_or_default());
         if !shape {
             // A shape below may take it.
@@ -368,8 +372,9 @@ impl Graph {
             let target = href(&e).and_then(|id| self.target(&id)).unwrap_or(parent);
             let name = e.get("attributeName").unwrap_or_default().trim().to_ascii_lowercase();
             self.classes_change |= name == "class" || name == "id";
-            let values = ["from", "to", "by", "values"].iter().filter_map(|part| e.get(part));
-            for value in values.flat_map(|value| value.split(';')) {
+            let single = ["from", "to", "by"].into_iter().filter_map(|part| e.get(part));
+            let list = e.get("values").into_iter().flat_map(|value| value.split(';'));
+            for value in single.chain(list) {
                 let refs = css::scan(value).decls.into_iter().flat_map(|decl| decl.refs);
                 let links = refs.filter_map(|url| Some((How::of(&name), fragment(&url)?)));
                 self.flat[target].links.extend(links);

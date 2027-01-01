@@ -116,7 +116,7 @@ enum Cmd {
         #[arg(long)]
         optimize: bool,
         /// The svgo command for --optimize.
-        #[arg(long, default_value = "svgo --config svgo.config.mjs")]
+        #[arg(long, default_value = "svgo")]
         svgo: String,
         /// Report what would be removed or refused, and write nothing.
         #[arg(long, conflicts_with = "optimize")]
@@ -266,12 +266,18 @@ pub fn main() -> ExitCode {
 
 /// The path as Python's `str(Path(arg))` printed it: `.` parts and repeated slashes dropped.
 fn shown(path: &Path) -> String {
-    let text = path.to_string_lossy();
+    shown_with_sep(&path.to_string_lossy(), std::path::MAIN_SEPARATOR)
+}
+
+fn shown_with_sep(text: &str, sep: char) -> String {
+    let out_sep = if sep != '/' && text.contains(sep) { sep } else { '/' };
+    let text = text.replace(sep, "/");
     let absolute = text.starts_with('/');
     let parts: Vec<&str> = text.split('/').filter(|p| !p.is_empty() && *p != ".").collect();
-    let joined = parts.join("/");
+    let mut buf = [0u8; 4];
+    let joined = parts.join(out_sep.encode_utf8(&mut buf));
     match (absolute, joined.is_empty()) {
-        (true, _) => format!("/{joined}"),
+        (true, _) => format!("{out_sep}{joined}"),
         (false, true) => ".".to_owned(),
         (false, false) => joined,
     }
@@ -724,4 +730,19 @@ fn theme(files: &[PathBuf], how: &Theming<'_>, out: &mut impl std::io::Write) ->
         emit(out, &Report { schema_version: SCHEMA_VERSION, command: "theme", files: rows, summary })?;
     }
     Ok(outcome)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::shown_with_sep;
+
+    #[test]
+    fn shown_strips_dot_with_windows_separators() {
+        assert_eq!(shown_with_sep(r".\icons\a.svg", '\\'), r"icons\a.svg");
+        assert_eq!(shown_with_sep(r".\icons\.\a.svg", '\\'), r"icons\a.svg");
+        assert_eq!(shown_with_sep(r"C:\repo\icons\a.svg", '\\'), r"C:\repo\icons\a.svg");
+        assert_eq!(shown_with_sep(r".\", '\\'), ".");
+        assert_eq!(shown_with_sep("./icons/a.svg", '/'), "icons/a.svg");
+        assert_eq!(shown_with_sep(r"a\b.svg", '/'), r"a\b.svg");
+    }
 }
