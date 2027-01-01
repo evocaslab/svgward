@@ -157,6 +157,23 @@ fn a_folder_that_is_not_writable_is_named() {
     assert!(stdout.contains("cannot create a file in the folder") && stdout.contains("--out"), "{stdout}");
 }
 
+// A rename over a read-only file would succeed in a writable folder, so the file's own mode has to be honoured.
+#[cfg(unix)]
+#[test]
+fn fix_on_a_read_only_file_is_refused() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = tempfile::tempdir().expect("tempdir");
+    let text = corpus("attack:onload");
+    let src = write(dir.path(), "in.svg", &text);
+    std::fs::set_permissions(&src, std::fs::Permissions::from_mode(0o444)).expect("chmod");
+    let (code, stdout, _) = run(&["fix", &src]);
+    assert_eq!(code, 1, "{stdout}");
+    assert!(stdout.contains("refused: unwritable:"), "{stdout}");
+    assert_eq!(std::fs::read_to_string(&src).expect("src"), text);
+    assert_eq!(std::fs::metadata(&src).expect("meta").permissions().mode() & 0o777, 0o444);
+    assert_eq!(std::fs::read_dir(dir.path()).expect("dir").count(), 1, "a temporary file is left");
+}
+
 #[test]
 fn fix_writes_out() {
     let dir = tempfile::tempdir().expect("tempdir");
