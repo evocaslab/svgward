@@ -26,7 +26,7 @@ The brand kit lives in [`brand/`](brand/), copied from HQ's tool brand kits.
 need to know a file cannot run code or fetch anything.
 
 **Positioning.** svgward checks and sanitises an SVG by allowlist: an element, attribute or namespace that is not listed
-is a finding. It names each finding with its line, can rewrite the file to the safe subset, and can run svgo afterwards
+is a finding. It names each finding with its file, can rewrite the file to the safe subset, and can run svgo afterwards
 and check again. It does not set serving headers (CSP, `nosniff`); that is the other half of the rule.
 
 **Mission.** svgward checks and sanitises SVG by allowlist, so an uploaded file cannot run code.
@@ -42,11 +42,11 @@ and check again. It does not set serving headers (CSP, `nosniff`); that is the o
 
 **Tagline.** Every SVG, by allowlist.
 
-**Voice.** Plain and exact. A finding is a sentence with the file and the line.
+**Voice.** Plain and exact. A finding is a sentence with the file and the rule.
 
 | Do | Do not |
 | --- | --- |
-| Write "line 12: `onload` is not allowed" | Write "unsafe content detected" |
+| Write "logo.svg: attribute onload is not allowed" | Write "unsafe content detected" |
 | Say what was removed by `fix` | Silently rewrite a file |
 | Keep the wordmark lower-case, bold | Stretch, outline, shadow or recolour the mark |
 

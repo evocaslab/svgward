@@ -336,7 +336,7 @@ fn collect(e: &Element, out: &mut Collected) {
     if let Some(style) = e.get("style") {
         out.css.extend(blocks(style));
     }
-    if e.ns == SVG && matches!(e.local.as_str(), "animate" | "animateMotion" | "animateTransform") {
+    if e.ns == SVG && matches!(e.local.as_str(), "animate" | "animateMotion" | "animateTransform" | "set") {
         out.smil.push(SmilAnimation {
             tag: e.local.clone(),
             attribute: e.get("attributeName").map(str::to_owned),

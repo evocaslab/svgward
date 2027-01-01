@@ -77,7 +77,9 @@ impl Config {
     /// The first entry whose glob matches the path (relative, `/` separated).
     #[must_use]
     pub fn rule_for(&self, path: &str) -> Option<&Rule> {
-        self.rules.iter().find(|rule| rule.paths.iter().any(|glob| matches(glob, path)))
+        // Windows paths come with `\`; globs are written with `/`.
+        let path = path.replace(std::path::MAIN_SEPARATOR, "/");
+        self.rules.iter().find(|rule| rule.paths.iter().any(|glob| matches(glob, &path)))
     }
 }
 
