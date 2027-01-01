@@ -33,11 +33,11 @@ q-fuzz cases="10000000":
 q-ommascan:
     ommascan scan static . --rules "${OMMASCAN_RULES:?set OMMASCAN_RULES to the ommascan rules directory}" --preset public --format result
 
-# needs.yaml is valid and the README needs table is current (evocaslab-needs==0.1.2).
+# needs.yaml is valid and the table in docs/needs.md is current (evocaslab-needs==0.2.0).
 [group('quality')]
 q-needs:
-    uvx --from evocaslab-needs==0.1.2 needs lint
-    uvx --from evocaslab-needs==0.1.2 needs render --check
+    uvx --from evocaslab-needs==0.2.0 needs lint
+    uvx --from evocaslab-needs==0.2.0 needs render --check
 
 # Audit the GitHub workflows and dependabot.yml with zizmor (pinned; offline audits unless GH_TOKEN is set).
 [group('quality')]
