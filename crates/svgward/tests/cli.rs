@@ -355,6 +355,48 @@ fn check_prints_one_record_per_file() {
 }
 
 #[test]
+fn a_svgo_command_with_an_open_quote_is_refused() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let text = corpus("attack:onload");
+    let src = write(dir.path(), "in.svg", &text);
+    let (code, stdout, _) = run(&["fix", &src, "--optimize", "--svgo", "\"unterminated"]);
+    assert_eq!(code, 1, "{stdout}");
+    assert!(stdout.contains("refused: svgo failed: cannot split"), "{stdout}");
+    assert_eq!(std::fs::read_to_string(&src).expect("src"), text);
+}
+
+#[test]
+fn a_svgo_that_leaves_no_valid_copy_is_refused() {
+    // exits 0, but the copy is then not XML, or gone
+    for script in ["for a; do out=$a; done\nprintf 'not xml' > \"$out\"\n", "for a; do out=$a; done\nrm \"$out\"\n"] {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let text = corpus("attack:onload");
+        let src = write(dir.path(), "in.svg", &text);
+        let fake = write(dir.path(), "fake_svgo.sh", script);
+        let (code, stdout, _) = run(&["fix", &src, "--optimize", "--svgo", &format!("sh {fake}")]);
+        assert_eq!(code, 1, "{script}: {stdout}");
+        assert!(stdout.contains("refused:"), "{script}: {stdout}");
+        assert_eq!(std::fs::read_to_string(&src).expect("src"), text);
+        assert_eq!(std::fs::read_dir(dir.path()).expect("dir").count(), 2, "the copy is left");
+    }
+}
+
+#[test]
+fn a_config_that_cannot_be_read_is_not_the_default() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    write(dir.path(), "good.svg", &corpus("benign"));
+    std::fs::create_dir(dir.path().join("svgward.toml")).expect("mkdir");
+    let out = Command::new(env!("CARGO_BIN_EXE_svgward"))
+        .args(["check", "--format", "check-result", "good.svg"])
+        .current_dir(dir.path())
+        .output()
+        .expect("run svgward");
+    assert_eq!(out.status.code(), Some(2));
+    assert_eq!(records(&String::from_utf8_lossy(&out.stdout)), [("error".to_owned(), String::new())]);
+    assert!(String::from_utf8_lossy(&out.stderr).contains("svgward.toml"));
+}
+
+#[test]
 fn a_bad_config_gives_an_error_record() {
     let dir = tempfile::tempdir().expect("tempdir");
     write(dir.path(), "good.svg", &corpus("benign"));
