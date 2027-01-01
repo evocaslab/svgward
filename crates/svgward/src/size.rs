@@ -193,7 +193,7 @@ impl Math<'_> {
 /// A width or height in px; 0 when it is not a length.
 fn px(value: &str, math: &mut Math<'_>) -> f64 {
     let mut rest = value.split('!').next().unwrap_or_default().trim();
-    if rest.contains('\\') && rest.is_empty() {
+    if rest.contains('\\') {
         return f64::INFINITY; // an escape could spell any function
     }
     let functions = rest.contains('(');
