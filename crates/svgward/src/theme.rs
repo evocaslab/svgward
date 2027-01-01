@@ -213,16 +213,14 @@ pub fn recolour(text: &str, mappings: &[(String, String)], mode: ThemeMode) -> R
                     let _ = write!(css, " .{class_name} {{ {attr_name}: {to_colour}; }}");
                 }
                 css.push_str(" }");
-                root.children.insert(
-                    0,
-                    Node::Element(Element {
-                        prefix: String::new(),
-                        ns: SVG.to_owned(),
-                        local: "style".to_owned(),
-                        attrs: Vec::new(),
-                        children: vec![Node::Text(css)],
-                    }),
-                );
+                // Last, so that these rules win over the file's own rules of the same specificity.
+                root.children.push(Node::Element(Element {
+                    prefix: String::new(),
+                    ns: SVG.to_owned(),
+                    local: "style".to_owned(),
+                    attrs: Vec::new(),
+                    children: vec![Node::Text(css)],
+                }));
             }
             state.changes
         }

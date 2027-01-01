@@ -147,7 +147,8 @@ impl Math<'_> {
     }
 
     /// The largest value of a `var()` whose bracket is already open: any the file sets, or the fallback; 0 for one
-    /// that only a page could set. The text is put in as it is, so more than one part cannot be told.
+    /// that only a page could set; endless when one of several is negative. The text is put in as it is, so more
+    /// than one part cannot be told.
     fn variable(&mut self, text: &mut &str, depth: usize) -> f64 {
         *text = text.trim_start();
         let (name, rest) = text.split_at(name_len(text));
@@ -171,7 +172,10 @@ impl Math<'_> {
         }
         *text = text.trim_start();
         *text = text.strip_prefix(')').unwrap_or(text);
-        values.into_iter().fold(0.0, f64::max)
+        let Some(largest) = values.iter().copied().reduce(f64::max) else { return 0.0 };
+        let smallest = values.iter().copied().fold(largest, f64::min);
+        // A negative value makes a difference larger, and which of several a browser takes cannot be told.
+        if smallest < 0.0 && smallest < largest { f64::INFINITY } else { largest }
     }
 }
 

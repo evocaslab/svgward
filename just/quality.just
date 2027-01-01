@@ -14,7 +14,7 @@ q-lint:
 # Run the tests: the golden spec (tests/golden.json), the attack and benign checks, the command line.
 [group('quality')]
 q-test:
-    cargo test --workspace --locked --no-fail-fast
+    cargo test --workspace --locked
 
 # Rewrite tests/golden.json and the skill's agent-help reference from the code; a changed line is a behaviour change.
 [group('quality')]

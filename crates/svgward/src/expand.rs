@@ -332,8 +332,8 @@ impl Graph {
     /// Count the places where a custom property may be put in. One made of others can double at every step, so with
     /// such a one every count is over the limit.
     fn count_uses(&mut self, css: &str, declares: bool) {
-        self.context |= css.contains("context-") || css.contains('\\');
         let lower = css.to_ascii_lowercase();
+        self.context |= lower.contains("context-") || lower.contains('\\');
         let uses = |text: &str| ["var(", "inherit(", "\\"].iter().map(|name| text.matches(name).count()).sum::<usize>();
         let count = uses(&lower);
         self.uses = self.uses.saturating_add(count);
