@@ -581,7 +581,7 @@ fn write_file(target: &Path, content: &[u8]) -> std::io::Result<()> {
         Err(_) => target.to_path_buf(),
     };
     let old = std::fs::metadata(&real).ok();
-    if old.as_ref().is_some_and(|meta| !meta.is_file() || meta.permissions().readonly()) {
+    if old.as_ref().is_some_and(|meta| !meta.is_file()) {
         return std::fs::write(&real, content);
     }
     let tmp = beside(&real, "tmp")?;
