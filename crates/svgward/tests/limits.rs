@@ -74,6 +74,23 @@ fn a_large_ordinary_drawing_is_accepted() {
 }
 
 #[test]
+fn a_file_of_too_many_plain_elements_is_refused() {
+    // The root counts: `USE_LIMIT - 1` groups are the largest file that passes.
+    let plain = |groups: usize| svgward::inspect(&svg("", &"<g/>".repeat(groups)));
+    assert_eq!(plain(svgward::USE_LIMIT - 1), Ok(vec![]));
+    assert_eq!(plain(svgward::USE_LIMIT).expect_err("refused").0, "holds over 10000 elements");
+}
+
+#[test]
+fn too_many_references_from_a_sheet_are_refused() {
+    // 100 references for each of 2,501 groups, in a file far under the element limit.
+    let sheet = format!("<style>g{{{}}}</style>", "fill:url(#p);".repeat(100));
+    let body = format!("{sheet}<pattern id=\"p\"/>{}", "<g/>".repeat(2_501));
+    let err = svgward::inspect(&svg("", &body)).expect_err("refused");
+    assert_eq!(err.0, "over 250000 references to patterns, masks, clip paths and markers");
+}
+
+#[test]
 fn the_canvas_size_is_read_in_every_unit() {
     for size in ["1e9", "99999cm", "+2e4px", "20000.", "6000MM ", "200in", "1e999", "2000em", "99999%", "20000pt"] {
         assert!(refused(&svg(&format!("width=\"{size}\""), "")), "{size}");

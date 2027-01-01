@@ -158,6 +158,18 @@ fn fix_writes_out() {
 }
 
 #[test]
+fn a_svgo_that_cannot_start_is_refused_and_leaves_no_copy() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let text = corpus("attack:onload");
+    let src = write(dir.path(), "in.svg", &text);
+    let (code, stdout, _) = run(&["fix", &src, "--optimize", "--svgo", "svgward-test-no-such-program"]);
+    assert_eq!(code, 1, "{stdout}");
+    assert!(stdout.contains("refused: svgo failed:"), "{stdout}");
+    assert_eq!(std::fs::read_to_string(&src).expect("src"), text);
+    assert_eq!(std::fs::read_dir(dir.path()).expect("dir").count(), 1, "the copy is left");
+}
+
+#[test]
 fn optimize_runs_the_command_and_checks_again() {
     let dir = tempfile::tempdir().expect("tempdir");
     let src = write(dir.path(), "in.svg", &corpus("attack:onload"));
@@ -340,4 +352,19 @@ fn check_prints_one_record_per_file() {
     assert_eq!(records(&stdout), [("error".to_owned(), missing)]);
 
     assert_eq!(run(&[&format[..], &["--json", &good]].concat()).0, 2);
+}
+
+#[test]
+fn a_bad_config_gives_an_error_record() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    write(dir.path(), "good.svg", &corpus("benign"));
+    write(dir.path(), "svgward.toml", "[[rules]]\nprofile = 1\n");
+    let out = Command::new(env!("CARGO_BIN_EXE_svgward"))
+        .args(["check", "--format", "check-result", "good.svg"])
+        .current_dir(dir.path())
+        .output()
+        .expect("run svgward");
+    assert_eq!(out.status.code(), Some(2));
+    // About the whole run, so the record names no file.
+    assert_eq!(records(&String::from_utf8_lossy(&out.stdout)), [("error".to_owned(), String::new())]);
 }
