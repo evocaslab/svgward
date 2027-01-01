@@ -123,6 +123,12 @@
       ]
     },
     {
+      "name": "a set element is SMIL too",
+      "profile": "animated",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\" aria-hidden=\"true\" color=\"currentColor\"><rect><set attributeName=\"x\" to=\"4\" begin=\"1s\" dur=\"2s\"/></rect></svg>",
+      "findings": ["animated: SMIL animation: CSS cannot stop it under prefers-reduced-motion"]
+    },
+    {
       "name": "SMIL cannot be stopped by CSS",
       "profile": "animated",
       "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\" aria-hidden=\"true\" color=\"currentColor\"><rect><animate attributeName=\"x\" from=\"0\" to=\"4\" dur=\"2s\" repeatCount=\"indefinite\"/></rect></svg>",

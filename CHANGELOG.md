@@ -5,6 +5,11 @@ All notable changes to svgward. The format follows Keep a Changelog; versions fo
 
 ## Unreleased (0.4.0)
 
+### Fixed
+
+- The motion rules count `<set>` as a SMIL animation.
+- On Windows, `svgward.toml` path globs match paths written with backslashes.
+
 ### Added
 
 - `check --profile logo|icon|illustration|diagram|upload|animated` (and `--served-as-image`) adds the rules of the
