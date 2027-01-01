@@ -90,6 +90,14 @@ fn too_many_references_from_a_sheet_are_refused() {
     assert_eq!(err.0, "over 250000 references to patterns, masks, clip paths and markers");
 }
 
+/// An escape could spell a digit or a function name, so a size with one is not read as a small or unknown word.
+#[test]
+fn an_escaped_root_size_is_refused() {
+    for attrs in ["width=\"\\39 9999px\"", "style=\"width:\\39 9999px\"", "height=\"c\\61 lc(99999px)\""] {
+        assert!(refused(&svg(attrs, "")), "{attrs}");
+    }
+}
+
 #[test]
 fn the_canvas_size_is_read_in_every_unit() {
     for size in ["1e9", "99999cm", "+2e4px", "20000.", "6000MM ", "200in", "1e999", "2000em", "99999%", "20000pt"] {

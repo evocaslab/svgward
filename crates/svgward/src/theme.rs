@@ -231,7 +231,7 @@ pub fn recolour(text: &str, mappings: &[(String, String)], mode: ThemeMode) -> R
         output.push('\n');
     }
     let after = inspect(&output)?;
-    if !after.is_empty() && output.is_empty() {
+    if !after.is_empty() {
         return Err(Refused(format!("themed output has findings: {}", list_repr(&after))));
     }
     Ok(ThemeResult { output, changes })

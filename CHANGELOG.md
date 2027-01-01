@@ -13,6 +13,8 @@ All notable changes to svgward. The format follows Keep a Changelog; versions fo
 - The size limit refuses a value that takes away what cannot be read; it counted as 0.
 - `context-fill` and `context-stroke` in upper case count as taking the paint of the shape.
 - `theme` puts the dark-mode `<style>` after the file's own, so its rules win over rules of the same specificity.
+- The size limit refuses a `var()` with several values where it is taken away, divides or meets a negative number; the
+  largest value was used there, so a large canvas could pass.
 
 ### Added
 
