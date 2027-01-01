@@ -68,9 +68,10 @@ fn name_len(text: &str) -> usize {
     text.find(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '-' | '_') || !c.is_ascii())).unwrap_or(text.len())
 }
 
-/// Not a number stands for a value that cannot be told, which is endless.
+/// Not a number stands for a value that cannot be told, which is endless; so is minus endless, which is what taking
+/// such a value away leaves.
 const fn known(value: f64) -> f64 {
-    if value.is_nan() { f64::INFINITY } else { value }
+    if value.is_finite() { value } else { f64::INFINITY }
 }
 
 impl Math<'_> {
@@ -275,6 +276,8 @@ mod tests {
             ("var(--none)", 0.0),
             ("calc(var(--d) * 9)", f64::INFINITY),
             ("var(--c)", f64::INFINITY),
+            ("calc(100px - var(--c))", f64::INFINITY),
+            ("calc(1px + -1 * var(--c))", f64::INFINITY),
             ("calc(1px / 0)", f64::INFINITY),
             ("rem(9px, 2px)", f64::INFINITY),
         ] {
