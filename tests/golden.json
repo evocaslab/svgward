@@ -1807,6 +1807,22 @@
         "output": null,
         "error": "size over 16384 px (10 x None)"
       }
+    },
+    {
+      "name": "dos:animation-overshoots-size",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" width='10'><style>svg{animation:k 1s cubic-bezier(0,2,1,1)} @keyframes k{to{width:20px}}</style></svg>",
+      "check": {
+        "status": "refused",
+        "findings": [
+          "refused: size over 16384 px (10 x None)"
+        ]
+      },
+      "fix": {
+        "status": "refused",
+        "removed": [],
+        "output": null,
+        "error": "size over 16384 px (10 x None)"
+      }
     }
   ]
 }
