@@ -333,6 +333,7 @@ fn a_marker_that_takes_over_the_paint_of_its_shape_is_counted() {
         ))
     };
     assert!(refused(&file("context-fill")));
+    assert!(refused(&file("CONTEXT-FILL")));
     clean(&file("red"));
 }
 
@@ -389,6 +390,9 @@ fn the_canvas_size_is_read_from_functions_sheets_and_animations() {
         assert!(refused(&svg(&format!("<style>svg{{height:{size}}}</style>"))), "{size}");
     }
     assert!(refused(&root("--w:1e9px;width:var(--w)")));
+    // A negative value makes a difference larger, also next to a larger one.
+    assert!(refused(&root("--a:-20000px;width:calc(100px - var(--a))")));
+    assert!(refused(&svg("<style>:root{--a:0px}svg{--a:-20000px;width:calc(100px - var(--a))}</style>")));
     assert!(refused(&root("w\\69 dth:1e9px")));
     assert!(refused(&root("a:';';min-height:1e9px")));
     for sheet in ["*{width:1e9px}", ":root{inline-size:1e9px}", "@media all{svg{height:1e9px!important}}"] {

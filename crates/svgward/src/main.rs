@@ -507,9 +507,6 @@ fn check(files: &[PathBuf], how: &Checking, shape: Shape, out: &mut impl std::io
 /// the copy is removed, whatever happens.
 fn optimize(target: &Path, input: &[u8], svgo: &str) -> Result<Vec<u8>, Refused> {
     let mut words = shlex::split(svgo).ok_or_else(|| Refused(format!("svgo failed: cannot split {svgo:?}")))?;
-    if words.is_empty() {
-        return Err(Refused("svgo failed: empty command".to_owned()));
-    }
     let program = words.remove(0);
     let unwritable = |err: std::io::Error| Refused(format!("unwritable: {err}"));
     let copy = beside(target, "svgo.svg").map_err(unwritable)?;
@@ -571,7 +568,6 @@ fn write_file(target: &Path, content: &[u8]) -> std::io::Result<()> {
     let real = match target.canonicalize() {
         Ok(real) => real,
         Err(err) if err.kind() != std::io::ErrorKind::NotFound => return Err(err),
-        Err(_) if target.is_symlink() => return std::fs::write(target, content),
         Err(_) => target.to_path_buf(),
     };
     let old = std::fs::metadata(&real).ok();
