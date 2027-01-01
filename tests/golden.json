@@ -1238,7 +1238,7 @@
     },
     {
       "name": "theme:prefers-color-scheme-dark",
-      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><style>@media (prefers-color-scheme: dark) { .svgward-dark-0 { fill: #111111; } .svgward-dark-1 { fill: #eeeeee; } }</style><rect width=\"64\" height=\"64\" fill=\"#ffffff\" class=\"svgward-dark-0\" /><path d=\"M8 8h48v48H8z\" fill=\"#111111\" class=\"svgward-dark-1\" /></svg>",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><rect width=\"64\" height=\"64\" fill=\"#ffffff\" class=\"svgward-dark-0\" /><path d=\"M8 8h48v48H8z\" fill=\"#111111\" class=\"svgward-dark-1\" /><style>@media (prefers-color-scheme: dark) { .svgward-dark-0 { fill: #111111; } .svgward-dark-1 { fill: #eeeeee; } }</style></svg>",
       "check": {
         "status": "clean",
         "findings": []
@@ -1246,7 +1246,7 @@
       "fix": {
         "status": "clean",
         "removed": [],
-        "output": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><style>@media (prefers-color-scheme: dark) { .svgward-dark-0 { fill: #111111; } .svgward-dark-1 { fill: #eeeeee; } }</style><rect width=\"64\" height=\"64\" fill=\"#ffffff\" class=\"svgward-dark-0\" /><path d=\"M8 8h48v48H8z\" fill=\"#111111\" class=\"svgward-dark-1\" /></svg>",
+        "output": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><rect width=\"64\" height=\"64\" fill=\"#ffffff\" class=\"svgward-dark-0\" /><path d=\"M8 8h48v48H8z\" fill=\"#111111\" class=\"svgward-dark-1\" /><style>@media (prefers-color-scheme: dark) { .svgward-dark-0 { fill: #111111; } .svgward-dark-1 { fill: #eeeeee; } }</style></svg>",
         "error": null
       }
     },

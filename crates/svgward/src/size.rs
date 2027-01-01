@@ -68,9 +68,10 @@ fn name_len(text: &str) -> usize {
     text.find(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '-' | '_') || !c.is_ascii())).unwrap_or(text.len())
 }
 
-/// Not a number stands for a value that cannot be told, which is endless.
+/// Not a number stands for a value that cannot be told, which is endless; so is minus endless, which is what taking
+/// such a value away leaves.
 const fn known(value: f64) -> f64 {
-    if value.is_nan() { f64::INFINITY } else { value }
+    if value.is_finite() { value } else { f64::INFINITY }
 }
 
 impl Math<'_> {
@@ -147,7 +148,8 @@ impl Math<'_> {
     }
 
     /// The largest value of a `var()` whose bracket is already open: any the file sets, or the fallback; 0 for one
-    /// that only a page could set. The text is put in as it is, so more than one part cannot be told.
+    /// that only a page could set; endless when one of several is negative. The text is put in as it is, so more
+    /// than one part cannot be told.
     fn variable(&mut self, text: &mut &str, depth: usize) -> f64 {
         *text = text.trim_start();
         let (name, rest) = text.split_at(name_len(text));
@@ -171,7 +173,10 @@ impl Math<'_> {
         }
         *text = text.trim_start();
         *text = text.strip_prefix(')').unwrap_or(text);
-        values.into_iter().fold(0.0, f64::max)
+        let Some(largest) = values.iter().copied().reduce(f64::max) else { return 0.0 };
+        let smallest = values.iter().copied().fold(largest, f64::min);
+        // A negative value makes a difference larger, and which of several a browser takes cannot be told.
+        if smallest < 0.0 && smallest < largest { f64::INFINITY } else { largest }
     }
 }
 
@@ -271,6 +276,8 @@ mod tests {
             ("var(--none)", 0.0),
             ("calc(var(--d) * 9)", f64::INFINITY),
             ("var(--c)", f64::INFINITY),
+            ("calc(100px - var(--c))", f64::INFINITY),
+            ("calc(1px + -1 * var(--c))", f64::INFINITY),
             ("calc(1px / 0)", f64::INFINITY),
             ("rem(9px, 2px)", f64::INFINITY),
         ] {

@@ -314,6 +314,23 @@ fn theme_media_and_replace_pass_check() {
     assert_eq!(std::fs::read_to_string(&replace_out).expect("replace"), corpus("theme:current-color"));
 }
 
+/// Both rules have the same specificity, so the later one wins.
+#[test]
+fn theme_dark_rules_come_after_the_files_own_style() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let styled = concat!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><style>.icon{fill:#111111}</style>"##,
+        r##"<rect class="icon" width="64" height="64" fill="#111111" /></svg>"##,
+    );
+    let src = write(dir.path(), "logo.svg", styled);
+    let out = dir.path().join("logo-dark.svg").to_string_lossy().into_owned();
+    let (code, stdout, _) = run(&["theme", &src, "--map", "#111111=#eeeeee", "--out", &out]);
+    assert_eq!(code, 0, "{stdout}");
+    let themed = std::fs::read_to_string(&out).expect("themed");
+    let own = themed.find(".icon{fill:#111111}").expect("the file's rule");
+    assert!(themed.find("prefers-color-scheme").expect("the dark rules") > own, "{themed}");
+}
+
 #[test]
 fn theme_json_dry_run_and_usage_errors() {
     let dir = tempfile::tempdir().expect("tempdir");
