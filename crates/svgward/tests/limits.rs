@@ -146,6 +146,51 @@ fn an_escaped_root_size_is_refused() {
 }
 
 #[test]
+fn an_animation_that_adds_to_the_root_size_is_refused() {
+    for parts in [
+        "by=\"1\"",
+        "from=\"1\" by=\"1\"",
+        "to=\"1\" additive=\"sum\"",
+        "values=\"0;1\" additive=\"sum\"",
+        "from=\"0\" to=\"1\" accumulate=\"sum\" repeatCount=\"9\"",
+        "values=\"0;1\" accumulate=\" SUM \" repeatCount=\"9\"",
+    ] {
+        for name in ["width", "height"] {
+            let animate = format!("<animate attributeName=\"{name}\" {parts}/>");
+            assert!(refused(&svg("width=\"1\" height=\"1\"", &animate)), "{name} {parts}");
+            let linked = format!("<g><animate href=\"#r\" attributeName=\"{name}\" {parts}/></g>");
+            assert!(refused(&svg("id=\"r\"", &linked)), "linked {name} {parts}");
+        }
+    }
+    let frames = "@keyframes k{to{width:1px}}";
+    for composition in ["add", "accumulate", "replace, ADD", "var(--c)", "add !important"] {
+        let rule = format!("animation-composition:{composition}");
+        for doc in [
+            svg(&format!("style=\"{rule}\""), &format!("<style>{frames}</style>")),
+            svg("", &format!("<style>svg{{{rule}}} {frames}</style>")),
+            svg("", &format!("<style>@keyframes k{{to{{width:1px;{rule}}}}}</style>")),
+        ] {
+            assert!(refused(&doc), "{composition}: {doc}");
+        }
+    }
+}
+
+#[test]
+fn an_animation_that_adds_to_no_root_size_is_accepted() {
+    for body in [
+        "<animate attributeName=\"opacity\" by=\"1\" additive=\"sum\" accumulate=\"sum\" repeatCount=\"9\"/>",
+        "<rect><animate attributeName=\"width\" by=\"1\" additive=\"sum\"/></rect>",
+        "<animate attributeName=\"width\" from=\"1\" to=\"9\" additive=\"replace\" accumulate=\"none\"/>",
+        "<animate attributeName=\"height\" values=\"1;9\" repeatCount=\"9\"/>",
+        "<style>svg{animation-composition:add} @keyframes k{to{opacity:0}}</style>",
+        "<style>svg{animation-composition:replace} @keyframes k{to{width:9px}}</style>",
+        "<style>rect{animation-composition:add} @keyframes k{to{width:9px}}</style>",
+    ] {
+        assert_eq!(svgward::inspect(&svg("", body)), Ok(vec![]), "{body}");
+    }
+}
+
+#[test]
 fn the_canvas_size_is_read_in_every_unit() {
     for size in ["1e9", "99999cm", "+2e4px", "20000.", "6000MM ", "200in", "1e999", "2000em", "99999%", "20000pt"] {
         assert!(refused(&svg(&format!("width=\"{size}\""), "")), "{size}");
