@@ -17,17 +17,7 @@ Status: beta (0.x, tagged v0.3.0; not published on a package registry).
 
 <!-- dossier:readme-badges:end -->
 
-- **What.** A command with two actions: `check` reports scripts, event handlers, external fetches, entities and editor
-  metadata; `fix` drops everything outside the allowlist and refuses what cannot be made safe.
-- **Why.** An SVG can carry code. With an allowlist, an unlisted element, attribute or namespace is a finding, so a new
-  trick is caught by default.
-- **How.** Build it from a clone (below), then run `svgward check FILE...`.
-
-The package is `evocaslab-svgward`, the command is `svgward`.
-The long form `evocaslab-svgward` is the same command and cannot clash with another tool; scripts, hooks and
-agent skills call it. For the short form where only the long one is on PATH: `alias svgward=evocaslab-svgward`.
-
-## Quick start
+## Install 📦
 
 You need `git` and [rustup](https://rustup.rs), which installs the Rust version pinned in `rust-toolchain.toml`:
 
@@ -35,134 +25,57 @@ You need `git` and [rustup](https://rustup.rs), which installs the Rust version 
 git clone https://github.com/evocaslab/svgward
 cd svgward
 cargo install --locked --path crates/svgward
-svgward check FILE...   # one line per finding; exit 1 on any finding
 ```
+
+Without installing, run `cargo run --quiet --` in the clone wherever this page says `svgward`.
+
+## Use 🚀
+
+A `logo.svg` with an `onload` handler and a `<script>` element:
+
+```console
+$ svgward check logo.svg
+logo.svg: <svg> handler onload
+logo.svg: element <script>
+svgward: 1 files, 1 with findings
+```
+
+It exits 1. `svgward fix logo.svg` removes both.
 
 ## Features
 
 - Allowlist check: an unlisted element, attribute or namespace is a finding (scripts, event handlers, external
-  fetches, entities, editor metadata).
+  fetches, entities, editor metadata), so a new trick is caught by default.
 - `fix` removes what is outside the allowlist and refuses a file that cannot be made safe; `--dry-run` shows what
   would go.
 - Optional `--optimize` runs svgo and checks the result again.
 - `--json` output with a versioned `schema_version`, and `svgward agent-help` for coding agents.
 - No network code at all; one static binary for Linux, macOS and Windows.
 
-## Roadmap
+## Docs 📚
 
-Planned, not promised; the maintainer decides order and dates.
+- [Usage](docs/usage.md): every command, exit codes, the prek hook, the command's two names, agent details.
+- [Class profiles](docs/profiles.md): name, colour, size and motion rules for logos, icons and more.
+- [Policy](docs/policy.md): what the allowlist keeps and refuses.
+- [Security](docs/security.md): the security scan record; [how to report a vulnerability](SECURITY.md).
+- [Why svgward](WHY.md): other tools, when to pick one instead, and [vector or raster](WHY.md#vector-or-raster).
+- [Architecture](ARCHITECTURE.md), [user stories](docs/user-stories.md), [decisions](docs/decisions/) and the
+  [development flow](docs/architecture/dev-flow/): how it is designed and built.
+- [Contributing](CONTRIBUTING.md): the gate, releases and the roadmap; [needs](docs/needs.md): what to install.
+- [Changelog](CHANGELOG.md), [agent rules](AGENTS.md), [backlog rules](docs/backlog/README.md), [brand](BRAND.md).
 
-- Publishing under the `evocaslab-svgward` package name on the registries (a maintainer decision; nothing is
-  published yet).
-- More allowlist coverage as new SVG tricks are found; each rule starts as a case in `tests/golden.json`.
+## Use with AI agents 🤖
 
-Shipped changes are in the [changelog](CHANGELOG.md).
-
-## Use
-
-```bash
-svgward check FILE...                      # one line per finding; exit 1 on any finding
-svgward check --json FILE...               # one JSON object (schema_version 1)
-svgward check --format check-result FILE... # one check-result/1 record per file
-svgward fix FILE... [--out FILE]           # rewrite in place (or to --out, one file)
-svgward fix --dry-run FILE...              # report what fix would remove; write nothing
-svgward fix FILE --optimize [--svgo CMD]   # then run svgo and check again
-svgward agent-help                         # the contract: commands, exit codes, --json shapes
-svgward check --profile animated FILE      # add one class's rules: docs/profiles.md
-```
-
-[Class profiles](docs/profiles.md) (`logo`, `icon`, `illustration`, `diagram`, `upload`, `animated`) add name, colour,
-size and motion rules to the safety check; a repo picks them by path in `svgward.toml`.
-
-In a clone without installing, `cargo run --quiet --` stands for `svgward`. A `v*` tag builds Linux, macOS and
-Windows binaries in the `release` workflow (kept as workflow artifacts).
-
-Exit codes: 0 clean (or every file fixed), 1 a finding or a refused file, 2 usage error or an input that cannot be read
-(could not check). With several files, 2 wins over 1.
-
-Other tools and when to pick one instead: [WHY.md](WHY.md) (including
-[when to pick vector or raster](WHY.md#vector-or-raster)).
-
-Policy: [docs/policy.md](docs/policy.md). Serving headers (CSP, `nosniff`) are the other half of the rule and are not
-this tool's job. Design: [ARCHITECTURE.md](ARCHITECTURE.md), [user stories](docs/user-stories.md),
-[decisions](docs/decisions/), [changelog](CHANGELOG.md).
-
-### As a prek hook
-
-The repository ships `.pre-commit-hooks.yaml` (hook `id: svgward`, run on SVG files), built by
-[prek](https://prek.j178.dev/) from the pinned release tag:
-
-```yaml
-repos:
-  - repo: https://github.com/evocaslab/svgward
-    rev: v0.3.0
-    hooks:
-      - id: svgward
-```
-
-Upstream `pre-commit` cannot build that hook: it runs `cargo install --path .`, which a virtual workspace refuses.
-
-## Use with AI agents
-
-svgward ships what a coding agent needs: one skill, [skills/svgward/SKILL.md](skills/svgward/SKILL.md) (Agent Skills
-format, no scripts), and `svgward agent-help`, a plain-text page with every command, flag, exit code and `--json`
-shape. Needs svgward 0.2.0 or newer.
-
-```bash
-npx skills add evocaslab/svgward
-```
-
-Or point the agent at `skills/svgward/SKILL.md` in a clone. `check` and `fix` take `--json`; every output carries
-`schema_version` (now 1), bumped only when a key is removed, renamed or retyped. The agent should not install or
-upgrade svgward itself: the user does.
-
-## Develop
-
-```bash
-just q-check   # the gate: cargo fmt and clippy, the tests, needs.yaml, zizmor, cargo-deny, reuse lint
-just q-golden  # rewrite tests/golden.json's results after a rule change; the diff is the behaviour change
-just q-fuzz    # long property run of the sanitiser (10 million cases, about 10 minutes); a failure is saved and replayed
-just q-ommascan # security scan (ommascan public profile); results in docs/security.md
-just release 0.3.0       # on a clean main: the gate, then tag v0.3.0 (add `push` to push it); publishes nothing
-```
-
-A scheduled `nightly` workflow runs the same gate on `main` once a day.
-
-CI runs the same gate on every pull request ([ci](https://github.com/evocaslab/svgward/actions/workflows/ci.yml)).
-How to contribute: [CONTRIBUTING.md](CONTRIBUTING.md); how to report a vulnerability: [SECURITY.md](SECURITY.md);
-security scan record: [docs/security.md](docs/security.md).
-
-Agent rules: [AGENTS.md](AGENTS.md). Brand: [BRAND.md](BRAND.md).
+`npx skills add evocaslab/svgward` adds the skill [skills/svgward/SKILL.md](skills/svgward/SKILL.md);
+`svgward agent-help` prints the command contract. More: [usage](docs/usage.md#use-with-ai-agents).
 
 ## How this is built
 
 Most of this code and documentation is written by AI coding agents (Claude Code and others) under the maintainer's
-direction. Changes pass the repository's automated checks before they land: formatting and lints, tests, dependency
-and licence checks. Not every line is reviewed by a person. The working rules are in [AGENTS.md](AGENTS.md).
+direction. Changes pass the repository's automated checks before they land: formatting and lints, tests, dependency and
+licence checks. Not every line is reviewed by a person. The working rules are in [AGENTS.md](AGENTS.md).
 
-## Needs
-
-What this repo needs, by context, is declared in [needs.yaml](needs.yaml).
-`uvx --from evocaslab-needs==0.1.2 needs check --context develop` checks a machine; the table below is generated.
-
-<!-- needs:begin -->
-| Need | Contexts | Level | Why |
-| --- | --- | --- | --- |
-| `git` (tool) | develop, ci, release | required | version control and worktrees |
-| `cargo` (tool) | develop, test, ci, release | required | builds and tests svgward (`just q-lint`, `just q-test`); rustup installs the pinned toolchain |
-| `cargo-deny` (tool) | develop, ci | required | licence, advisory, ban (no network crates) and source check of the dependencies (`just q-deny`) |
-| `just` (tool) | develop, ci, release | required | the gate is `just q-check`; a release is `just release` |
-| `uv` (tool) | develop, test, ci | required | runs the needs app and zizmor (`just q-needs`, `just q-actions`); the hook test runs prek with uvx |
-| `python` (tool) | develop, ci | required | the interpreter uv installs for the gate's helper scripts |
-| `svgo` (tool) | run | optional | `svgward fix --optimize` runs it (or the `--svgo` command) |
-| `gh` (tool) | develop | optional | issues and pull requests |
-| `ommascan` (tool) | develop | optional | public-profile security scan (`just q-ommascan`) |
-| `OMMASCAN_RULES` (env) | develop | optional | the ommascan rules directory for `just q-ommascan` |
-| `crates.io,static.crates.io,index.crates.io` (network) | develop, ci, release | required | cargo fetches the Rust dependencies |
-| `pypi.org,files.pythonhosted.org` (network) | develop, test, ci | required | uv fetches zizmor, prek for the hook test and the helper scripts' dependencies |
-<!-- needs:end -->
-
-## License
+## License 📄
 
 Code: either of the Apache License 2.0 ([LICENSE-APACHE](LICENSE-APACHE)) or the MIT license
 ([LICENSE-MIT](LICENSE-MIT)), at your option. Documentation text: CC BY 4.0. The Inter font keeps its OFL-1.1. The

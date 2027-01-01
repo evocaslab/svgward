@@ -5,11 +5,28 @@ come within a week, and a closed issue is not a verdict on you. Forks are welcom
 
 ## Set up and check
 
+What to install: [docs/needs.md](docs/needs.md).
+
 ```bash
-just q-check   # cargo fmt and clippy, the tests, needs.yaml, zizmor, cargo-deny, reuse lint
+just q-check   # the gate: cargo fmt and clippy, the tests, needs.yaml, zizmor, cargo-deny, reuse lint
+just q-golden  # rewrite tests/golden.json's results after a rule change; the diff is the behaviour change
+just q-fuzz    # long property run of the sanitiser (10 million cases, about 10 minutes); a failure is saved and replayed
+just q-ommascan # security scan (ommascan public profile); results in docs/security.md
+just release 0.3.0       # on a clean main: the gate, then tag v0.3.0 (add `push` to push it); publishes nothing
 ```
 
-CI runs the same `just q-check` on every pull request; the `gate` job must be green before a merge.
+CI runs the same gate on every pull request ([ci](https://github.com/evocaslab/svgward/actions/workflows/ci.yml)); the
+`gate` job must be green before a merge. A scheduled `nightly` workflow runs it on `main` once a day.
+
+## Roadmap
+
+Planned, not promised; the maintainer decides order and dates.
+
+- Publishing under the `evocaslab-svgward` package name on the registries (a maintainer decision; nothing is
+  published yet).
+- More allowlist coverage as new SVG tricks are found; each rule starts as a case in `tests/golden.json`.
+
+Shipped changes are in the [changelog](CHANGELOG.md).
 
 ## A change
 
