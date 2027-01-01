@@ -314,6 +314,15 @@ mod tests {
         assert!(err.0.contains("unsafe target colour"));
     }
 
+    /// A target that looks like a colour function may still be something the check refuses in the CSS that the media
+    /// mode writes. In an attribute it is only a colour that no browser reads.
+    #[test]
+    fn refuses_output_that_has_findings() {
+        let maps = vec![("#111".to_owned(), "color(-moz-binding)".to_owned())];
+        let err = recolour(TWO_COLOUR, &maps, ThemeMode::Media).expect_err("themed output refused");
+        assert!(err.0.starts_with("themed output has findings"), "{}", err.0);
+    }
+
     #[test]
     fn media_mode_skips_attribute_already_at_target() {
         let maps = vec![("#111".to_owned(), "#111".to_owned())];

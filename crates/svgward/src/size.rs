@@ -22,6 +22,9 @@ type Custom<'a> = HashMap<&'a str, Vec<&'a str>>;
 struct Math<'a> {
     custom: &'a Custom<'a>,
     steps: usize,
+    /// `var()`s read so far that may stand for different values: only the largest is kept, so one that is taken away,
+    /// divides or meets a negative cannot be told.
+    spreads: usize,
 }
 
 /// One unit in px: 16 px for `em`, 8 for `ex`, and a container of 1000 px for `%` and the viewport units.
@@ -86,11 +89,15 @@ impl Math<'_> {
                 _ => return Some(total),
             };
             *text = &text[1..];
-            total = known(sign.mul_add(self.product(text, depth)?, total));
+            let spreads = self.spreads;
+            let term = self.product(text, depth)?;
+            let lost = sign < 0.0 && self.spreads != spreads;
+            total = if lost { f64::INFINITY } else { known(sign.mul_add(term, total)) };
         }
     }
 
     fn product(&mut self, text: &mut &str, depth: usize) -> Option<f64> {
+        let start = self.spreads;
         let mut total = self.factor(text, depth)?;
         loop {
             *text = text.trim_start();
@@ -100,8 +107,10 @@ impl Math<'_> {
                 _ => return Some(total),
             };
             *text = &text[1..];
+            let spreads = self.spreads;
             let factor = self.factor(text, depth)?;
-            total = known(if divide { total / factor } else { total * factor });
+            let lost = (divide && self.spreads != spreads) || ((total < 0.0 || factor < 0.0) && self.spreads != start);
+            total = if lost { f64::INFINITY } else { known(if divide { total / factor } else { total * factor }) };
         }
     }
 
@@ -149,7 +158,7 @@ impl Math<'_> {
 
     /// The largest value of a `var()` whose bracket is already open: any the file sets, or the fallback; 0 for one
     /// that only a page could set; endless when one of several is negative. The text is put in as it is, so more
-    /// than one part cannot be told.
+    /// than one part cannot be told. Different values count in `spreads`.
     fn variable(&mut self, text: &mut &str, depth: usize) -> f64 {
         *text = text.trim_start();
         let (name, rest) = text.split_at(name_len(text));
@@ -175,6 +184,7 @@ impl Math<'_> {
         *text = text.strip_prefix(')').unwrap_or(text);
         let Some(largest) = values.iter().copied().reduce(f64::max) else { return 0.0 };
         let smallest = values.iter().copied().fold(largest, f64::min);
+        self.spreads += usize::from(smallest < largest);
         // A negative value makes a difference larger, and which of several a browser takes cannot be told.
         if smallest < 0.0 && smallest < largest { f64::INFINITY } else { largest }
     }
@@ -246,7 +256,7 @@ pub fn largest(root: &Element) -> f64 {
     let styles = style.iter().filter(|decl| PROPERTIES.contains(&decl.property.as_str()));
     let attributes = ["width", "height"].iter().filter_map(|name| root.get(name));
     let values = sheets.chain(styles).map(|decl| decl.value.as_str()).chain(attributes);
-    let mut math = Math { custom: &custom, steps: 0 };
+    let mut math = Math { custom: &custom, steps: 0, spreads: 0 };
     values.chain(found.animated.iter().map(String::as_str)).map(|value| px(value, &mut math)).fold(0.0, f64::max)
 }
 
@@ -261,6 +271,7 @@ mod tests {
             ("--b", vec!["10px"]),
             ("--c", vec!["var(--c)"]),
             ("--d", vec!["9px - 9px"]),
+            ("--e", vec!["1px", "99999px"]),
         ]);
         for (value, size) in [
             (" 100.5px ", 100.5),
@@ -280,8 +291,19 @@ mod tests {
             ("calc(1px + -1 * var(--c))", f64::INFINITY),
             ("calc(1px / 0)", f64::INFINITY),
             ("rem(9px, 2px)", f64::INFINITY),
+            // Several values: any may be the one, so what they are taken from cannot be told.
+            ("var(--e)", 99999.0),
+            ("calc(var(--e) * 2 - 1px)", 199_997.0),
+            ("calc(var(--e) / 3)", 33333.0),
+            ("calc(100px - var(--b))", 90.0),
+            ("calc(99999px - var(--e))", f64::INFINITY),
+            ("calc(99999px - max(var(--e), 1px) * 1)", f64::INFINITY),
+            ("calc(99999px / var(--e))", f64::INFINITY),
+            ("calc(var(--e) * -1)", f64::INFINITY),
+            ("calc(-1px * var(--e))", f64::INFINITY),
+            ("calc(var(--e) / -1)", f64::INFINITY),
         ] {
-            let got = px(value, &mut Math { custom: &custom, steps: 0 });
+            let got = px(value, &mut Math { custom: &custom, steps: 0, spreads: 0 });
             assert!((got - size).abs() < 1e-9 || got.to_bits() == size.to_bits(), "{value}: {got}");
         }
     }
