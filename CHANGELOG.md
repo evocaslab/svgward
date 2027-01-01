@@ -17,6 +17,8 @@ All notable changes to svgward. The format follows Keep a Changelog; versions fo
 - On Windows, `svgward.toml` path globs match paths written with backslashes.
 - The size limit counts a negative `var()` value as negative, so subtracting it no longer hides a large canvas.
 - The size limit refuses a value that takes away what cannot be read; it counted as 0.
+- The size limit refuses a `var()` that a size uses when its custom property or fallback cannot be read or is more
+  than one part, and a size that divides by, or takes `min()`, `max()` or `clamp()` of, what cannot be told.
 - `context-fill` and `context-stroke` in upper case count as taking the paint of the shape.
 - `theme` puts the dark-mode `<style>` after the file's own, so its rules win over rules of the same specificity.
 - The size limit refuses a `var()` with several values where it is taken away, divides or meets a negative number; the

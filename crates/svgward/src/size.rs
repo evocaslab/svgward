@@ -15,6 +15,26 @@ const STEPS: usize = 100_000;
 const PROPERTIES: [&str; 8] =
     ["width", "height", "min-width", "min-height", "inline-size", "block-size", "min-inline-size", "min-block-size"];
 
+/// Words that are no length: a `var()` that stands for one counts as nothing.
+const NO_LENGTH: [&str; 11] = [
+    "",
+    "auto",
+    "none",
+    "inherit",
+    "initial",
+    "unset",
+    "revert",
+    "revert-layer",
+    "min-content",
+    "max-content",
+    "fit-content",
+];
+
+fn no_length(value: &str) -> bool {
+    let word = value.split('!').next().unwrap_or_default().trim().to_ascii_lowercase();
+    NO_LENGTH.contains(&word.as_str())
+}
+
 /// Every value a custom property gets in the file.
 type Custom<'a> = HashMap<&'a str, Vec<&'a str>>;
 
@@ -109,7 +129,9 @@ impl Math<'_> {
             *text = &text[1..];
             let spreads = self.spreads;
             let factor = self.factor(text, depth)?;
-            let lost = (divide && self.spreads != spreads) || ((total < 0.0 || factor < 0.0) && self.spreads != start);
+            // Dividing by what is endless gives 0, which would hide that it cannot be told.
+            let lost = (divide && (self.spreads != spreads || !factor.is_finite()))
+                || ((total < 0.0 || factor < 0.0) && self.spreads != start);
             total = if lost { f64::INFINITY } else { known(if divide { total / factor } else { total * factor }) };
         }
     }
@@ -148,6 +170,8 @@ impl Math<'_> {
         *text = text.strip_prefix(')').unwrap_or(text);
         let largest = args.iter().copied().fold(f64::NEG_INFINITY, f64::max);
         Some(match (name.as_str(), args.as_slice()) {
+            // `min` and `clamp` would drop it, and what stays can then be taken away.
+            _ if args.iter().any(|arg| !arg.is_finite()) => f64::INFINITY,
             ("" | "calc" | "-webkit-calc" | "-moz-calc", [value]) => *value,
             ("min", _) => args.iter().copied().fold(f64::INFINITY, f64::min),
             ("max" | "fit-content", _) => largest,
@@ -157,8 +181,8 @@ impl Math<'_> {
     }
 
     /// The largest value of a `var()` whose bracket is already open: any the file sets, or the fallback; 0 for one
-    /// that only a page could set; endless when one of several is negative. The text is put in as it is, so more
-    /// than one part cannot be told. Different values count in `spreads`.
+    /// that only a page could set; endless when one of several is negative or cannot be read. The text is put in as
+    /// it is, so more than one part cannot be told. Different values count in `spreads`.
     fn variable(&mut self, text: &mut &str, depth: usize) -> f64 {
         *text = text.trim_start();
         let (name, rest) = text.split_at(name_len(text));
@@ -166,7 +190,14 @@ impl Math<'_> {
         let mut values = Vec::new();
         if let Some(fallback) = text.strip_prefix(',') {
             *text = fallback;
-            values.extend(self.factor(text, depth + 1));
+            let size = self.factor(text, depth + 1);
+            let rest = text.trim_start();
+            let whole = rest.is_empty() || rest.starts_with(')');
+            match size {
+                Some(size) if whole => values.push(size),
+                None if whole && no_length(&fallback[..fallback.len() - text.len()]) => {}
+                _ => values.push(f64::INFINITY),
+            }
         }
         for value in self.custom.get(name.to_ascii_lowercase().as_str()).into_iter().flatten() {
             self.steps = self.steps.saturating_add(1 + value.len() / 16);
@@ -176,9 +207,11 @@ impl Math<'_> {
             }
             let mut rest = *value;
             let size = self.factor(&mut rest, depth + 1);
-            let word = size.is_none() && !value.contains(|c: char| c.is_ascii_digit());
-            let whole = size.is_some() && rest.trim().is_empty();
-            values.push(if whole || word { size.unwrap_or_default() } else { f64::INFINITY });
+            values.push(match size {
+                Some(size) if rest.trim().is_empty() => size,
+                None if no_length(value) => 0.0,
+                _ => f64::INFINITY,
+            });
         }
         *text = text.trim_start();
         *text = text.strip_prefix(')').unwrap_or(text);
@@ -263,6 +296,90 @@ pub fn largest(root: &Element) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::{Custom, Math, px};
+
+    fn read(value: &str, custom: &Custom<'_>) -> f64 {
+        px(value, &mut Math { custom, steps: 0, spreads: 0 })
+    }
+
+    #[test]
+    fn an_unreadable_value_without_digits_is_endless() {
+        for unread in ["pi", "e", "infinity", "-infinity", "NaN", "calc(infinity)", "(pi)", r"\var(--big)", "red"] {
+            let custom = Custom::from([("--u", vec![unread])]);
+            for value in ["var(--u)", "calc(var(--u) * 1px)", "var(--none, var(--u))"] {
+                assert!(read(value, &custom).is_infinite(), "{unread} in {value}");
+            }
+        }
+        // The same words as a fallback, and a fallback that is more than one part.
+        for value in [
+            "var(--none, pi)",
+            "calc(var(--none, infinity) * 1px)",
+            "calc(var(--none, calc(pi)) * 1px)",
+            "var(--none, pi, 1px)",
+            "calc(0 * var(--none, 1px + 99999px))",
+            "calc(99999px - var(--a, 1px - 99999px))",
+        ] {
+            assert!(read(value, &Custom::from([("--a", vec!["5px"])])).is_infinite(), "{value}");
+        }
+    }
+
+    #[test]
+    fn a_keyword_that_is_no_length_counts_as_nothing() {
+        for word in [
+            "",
+            "auto",
+            "NONE",
+            "inherit",
+            "initial",
+            "unset",
+            "revert",
+            "revert-layer",
+            "min-content",
+            "max-content",
+            "fit-content",
+            "auto !important",
+        ] {
+            let custom = Custom::from([("--w", vec![word])]);
+            for value in ["var(--w)", "var(--none, var(--w))"] {
+                assert!(read(value, &custom).abs() < 1e-9, "{word:?} in {value}");
+            }
+        }
+        for value in ["var(--none,)", "var(--none, auto)", "var(--none, auto", "var(--none , none )"] {
+            assert!(read(value, &Custom::new()).abs() < 1e-9, "{value}");
+        }
+    }
+
+    #[test]
+    fn an_endless_value_is_never_made_finite() {
+        let custom = Custom::from([("--u", vec!["sqrt(1)"])]);
+        for value in [
+            "calc(100000px / sqrt(1))",
+            "calc(100000px / var(--u))",
+            "calc(0px / sqrt(1))",
+            "calc(100000px / -1e999)",
+            "calc(100000px / (1e200 * 1e200))",
+            "calc(100000px / max(1px, sqrt(1)))",
+            "calc(sqrt(1) * 0)",
+            "calc(0 * sqrt(1))",
+            "calc(sqrt(1) * -1)",
+            "calc(sqrt(1) / 0)",
+            "calc(sqrt(1) / sqrt(1))",
+            "calc(99999px - sqrt(1))",
+            "calc(sqrt(1) - sqrt(1))",
+            "calc(-1 * sqrt(1) + 99999px)",
+            "min(5px, sqrt(1))",
+            "min(sqrt(1), 5px)",
+            "calc(99999px - min(99999px, sqrt(1)))",
+            "max(sqrt(1), 5px)",
+            "calc(0 * max(5px, sqrt(1)))",
+            "clamp(0px, sqrt(1), 5px)",
+            "clamp(0px, 5px, sqrt(1))",
+            "clamp(sqrt(1), 5px, 9px)",
+            "calc(99999px - clamp(0px, 99999px, sqrt(1)))",
+            "calc(99999px * 0 + min(var(--u), 1px))",
+        ] {
+            assert!(read(value, &custom).is_infinite(), "{value}");
+        }
+    }
 
     #[test]
     fn lengths_and_functions_are_worked_out() {
