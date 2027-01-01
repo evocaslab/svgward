@@ -27,10 +27,16 @@ const KEYFRAME_PROPS: [&str; 8] = [
     "animation-timing-function",
 ];
 
+struct Declaration {
+    name: String,
+    value: String,
+    important: bool,
+}
+
 /// One rule block: the preludes of the blocks around it (outermost first, itself last) and its declarations.
 struct Rule {
     context: Vec<String>,
-    decls: Vec<(String, String)>,
+    decls: Vec<Declaration>,
 }
 
 impl Rule {
@@ -47,11 +53,11 @@ impl Rule {
     }
 
     fn starts_motion(&self) -> bool {
-        self.decls.iter().any(|(name, value)| match name.strip_prefix("-webkit-").unwrap_or(name) {
+        self.decls.iter().any(|decl| match decl.property() {
             "animation" | "animation-name" | "transition" | "transition-property" => {
-                !value.eq_ignore_ascii_case("none")
+                !decl.value.eq_ignore_ascii_case("none")
             }
-            "transition-duration" => has_duration(value),
+            "transition-duration" => has_duration(&decl.value),
             _ => false,
         })
     }
@@ -65,14 +71,23 @@ impl Rule {
     }
 }
 
-fn declaration(segment: &str, decls: &mut Vec<(String, String)>) {
+impl Declaration {
+    fn property(&self) -> &str {
+        self.name.strip_prefix("-webkit-").unwrap_or(&self.name)
+    }
+}
+
+fn declaration(segment: &str, decls: &mut Vec<Declaration>) {
     if let Some((name, value)) = segment.split_once(':') {
         let name = name.trim();
         let name = if name.starts_with("--") { name.to_owned() } else { name.to_ascii_lowercase() };
         let value = value.trim();
-        let value = value.split_once('!').map_or(value, |(before, _)| before.trim_end());
+        let (value, important) = match value.rsplit_once('!') {
+            Some((before, flag)) if flag.trim().eq_ignore_ascii_case("important") => (before.trim_end(), true),
+            _ => (value, false),
+        };
         if !name.is_empty() {
-            decls.push((name, value.to_owned()));
+            decls.push(Declaration { name, value: value.to_owned(), important });
         }
     }
 }
@@ -81,7 +96,7 @@ fn declaration(segment: &str, decls: &mut Vec<(String, String)>) {
 #[derive(Default)]
 struct Open {
     prelude: String,
-    decls: Vec<(String, String)>,
+    decls: Vec<Declaration>,
 }
 
 /// An explicit stack of open blocks, so deep nesting cannot overflow.
@@ -243,24 +258,35 @@ fn has_duration(value: &str) -> bool {
         && split_top(value, |c| c == ',').into_iter().any(|t| millis(t, true).is_none_or(|ms| ms > 0.0))
 }
 
-/// The cycles one block declares: each shorthand starts the list and later longhands overlay it.
+/// A third time invalidates the whole list, including any items before it.
+fn shorthand(value: &str) -> Option<Vec<Cycle>> {
+    let mut cycles = Vec::new();
+    for item in split_top(value, |c| c == ',') {
+        let tokens = split_top(item, char::is_whitespace);
+        let mut times = tokens.iter().filter_map(|t| millis(t, false));
+        let duration = times.next();
+        if duration.is_some_and(|ms| ms < 0.0) || times.nth(1).is_some() {
+            return None;
+        }
+        cycles.push(Cycle { duration, count: tokens.iter().find_map(|t| count_of(t)) });
+    }
+    (!cycles.is_empty()).then_some(cycles)
+}
+
+/// Apply normal declarations first, preserving source order within each priority.
 fn cycles(rule: &Rule, custom: &HashMap<String, String>) -> Vec<Cycle> {
     let mut found: Vec<Cycle> = Vec::new();
     let (mut durations, mut counts) = (Vec::new(), Vec::new());
-    for (name, value) in &rule.decls {
-        let value = resolve(value, custom, 5);
-        match name.strip_prefix("-webkit-").unwrap_or(name) {
+    let normal = rule.decls.iter().filter(|d| !d.important);
+    let important = rule.decls.iter().filter(|d| d.important);
+    for decl in normal.chain(important) {
+        let value = resolve(&decl.value, custom, 5);
+        match decl.property() {
             "animation" => {
-                found.clear();
+                let Some(items) = shorthand(&value) else { continue };
+                found = items;
                 durations.clear();
                 counts.clear();
-                for item in split_top(&value, |c| c == ',') {
-                    let tokens = split_top(item, char::is_whitespace);
-                    found.push(Cycle {
-                        duration: tokens.iter().find_map(|t| millis(t, false)),
-                        count: tokens.iter().find_map(|t| count_of(t)),
-                    });
-                }
             }
             "animation-duration" => {
                 durations = split_top(&value, |c| c == ',').iter().map(|t| millis(t, false)).collect();
@@ -301,7 +327,8 @@ impl Judge<'_> {
     }
 
     fn keyframe(&mut self, rule: &Rule) {
-        for (name, _) in &rule.decls {
+        for decl in &rule.decls {
+            let name = &decl.name;
             if !name.starts_with("--") && !KEYFRAME_PROPS.contains(&name.as_str()) {
                 self.add(format!("keyframes animate {} (only transform and opacity)", head(name, 40)));
             }
@@ -378,8 +405,8 @@ pub fn findings(root: &Element, durations_ms: &[f64]) -> Vec<String> {
         .iter()
         .filter(|r| !r.stops_motion())
         .flat_map(|r| &r.decls)
-        .filter(|(n, _)| n.starts_with("--"))
-        .cloned()
+        .filter(|d| d.name.starts_with("--"))
+        .map(|d| (d.name.clone(), d.value.clone()))
         .collect();
     let mut judge = Judge { durations_ms, findings: Vec::new() };
     let mut moves = false;
@@ -418,6 +445,24 @@ mod tests {
     fn check(css: &str) -> Vec<String> {
         let text = format!("<svg xmlns=\"http://www.w3.org/2000/svg\"><style>{css}</style><rect/></svg>");
         tree::parse(&text).map_or_else(|e| vec![e.0], |p| findings(&p.root, &DURATIONS_MS))
+    }
+
+    #[test]
+    fn invalid_or_lower_priority_shorthand_cannot_hide_motion() {
+        let reduced = "@media (prefers-reduced-motion: reduce){rect{animation:none}}";
+        for decl in [
+            "animation:b 0.2s 5;animation:1s 2s 3s",
+            "animation-duration:0.2s !important;animation-iteration-count:5 !important;animation:b 2s",
+            "animation-duration:0.2s !important;animation:b 2s 5",
+            "animation:b 0.2s 5 !important;animation-duration:2s",
+        ] {
+            assert_eq!(check(&format!("rect{{{decl}}} {reduced}")), vec!["flash risk: a cycle of 0.2 s repeats"]);
+        }
+        assert_eq!(
+            check(&format!("rect{{animation:b 2s infinite;animation:a 2s, b 1s 2s 3s}} {reduced}")),
+            vec!["endless animation: a loop over 5 s needs an end"]
+        );
+        assert_eq!(check(&format!("rect{{animation:b 0.2s 5;animation:b 2s 1s}} {reduced}")), NONE);
     }
 
     #[test]
