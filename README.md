@@ -27,7 +27,7 @@ cd svgward
 cargo install --locked --path crates/svgward
 ```
 
-Without installing, run `cargo run --quiet --` in the clone wherever this page says `svgward`.
+Without installing, run `cargo run --quiet --bin svgward --` in the clone wherever this page says `svgward`.
 
 ## Use 🚀
 
