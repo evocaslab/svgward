@@ -25,6 +25,8 @@ All notable changes to svgward. The format follows Keep a Changelog; versions fo
   largest value was used there, so a large canvas could pass.
 - The size limit refuses an animation that adds to the root size (`by`, `additive="sum"`, `accumulate="sum"`, or a CSS
   `animation-composition` other than `replace`); the sum was not counted.
+- The size limit refuses an overshooting CSS easing (`cubic-bezier()` or `linear()`) where the root size can change;
+  it was not read.
 
 ### Added
 

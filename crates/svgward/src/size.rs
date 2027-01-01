@@ -1,7 +1,8 @@
 //! The canvas a file asks for: the largest width or height its root gets from its attributes, its style, a sheet or an
 //! animation, in px. Relative units and functions are worked out with usual values; what cannot be read counts as
-//! endless, and so does an animation that adds to a size: the sum is not worked out. Not read: `zoom`, `scale`,
-//! `aspect-ratio`, a font size other than 16 px, a timing curve that overshoots its keyframes.
+//! endless, and so does an animation that adds to a size: the sum is not worked out. A size that can change under a
+//! CSS easing that overshoots counts as endless too: how far it goes is not worked out. Not read: `zoom`, `scale`,
+//! `aspect-ratio`, a font size other than 16 px.
 
 use std::collections::HashMap;
 
@@ -251,6 +252,50 @@ fn composes(decl: &Decl) -> bool {
     decl.property.ends_with("animation-composition") && !value.split(',').all(replaces)
 }
 
+/// An output of an easing that stays between the two values it eases.
+fn between(number: &str) -> bool {
+    number.trim().parse::<f64>().is_ok_and(|n| (0.0..=1.0).contains(&n))
+}
+
+/// The input position of a `linear()` stop.
+fn position(token: &str) -> Option<f64> {
+    token.strip_suffix('%')?.parse().ok()
+}
+
+/// A `linear()` with an output outside 0..1, or whose points stop short of an end and so are drawn on past it.
+fn linear_overshoots(inside: &str) -> bool {
+    let stops: Vec<Vec<&str>> = inside.split(',').map(|stop| stop.split_ascii_whitespace().collect()).collect();
+    let unread = stops.iter().flatten().any(|word| position(word).is_none() && !between(word));
+    let first = stops.first().and_then(|stop| stop.iter().find_map(|word| position(word)));
+    let last = stops.last().and_then(|stop| stop.iter().rev().find_map(|word| position(word)));
+    unread || first.is_some_and(|at| at > 0.0) || last.is_some_and(|at| at < 100.0)
+}
+
+/// An easing that can carry a value past its keyframes: a `cubic-bezier()` with a y outside 0..1, or such a
+/// `linear()`. Arguments that cannot be read, as a `var()` or an escape, count too. SMIL `keySplines` are limited to
+/// 0..1, and a browser drops an animation with others.
+fn overshoots(decl: &Decl) -> bool {
+    let property = decl.property.as_str();
+    let timed = property.starts_with("--")
+        || property == "initial-value"
+        || ["animation", "transition", "timing-function"].iter().any(|end| property.ends_with(end));
+    if !timed {
+        return false;
+    }
+    let value = decl.value.to_ascii_lowercase();
+    if value.contains('\\') {
+        return !value.contains(['"', '\'']); // an escape could spell a function; no easing holds a string
+    }
+    arguments(&value, "cubic-bezier(").any(
+        |args| !matches!(args.split(',').collect::<Vec<_>>().as_slice(), [_, y1, _, y2] if between(y1) && between(y2)),
+    ) || arguments(&value, "linear(").any(linear_overshoots)
+}
+
+/// What stands in the brackets of each use of a function, up to the first `)`.
+fn arguments<'a>(value: &'a str, function: &'static str) -> impl Iterator<Item = &'a str> {
+    value.split(function).skip(1).map(|rest| rest.split(')').next().unwrap_or_default())
+}
+
 /// An animation that may add to what is below it, or to its own last round. `by` without `to` does so by itself.
 fn adds_up(e: &Element) -> bool {
     let sum = |name| e.get(name).is_some_and(|value| value.trim().eq_ignore_ascii_case("sum"));
@@ -309,7 +354,18 @@ pub fn largest(root: &Element) -> f64 {
     // Keyframes are not told from other rules: any size in a sheet may be one the root adds.
     let sized = found.decls.iter().any(|decl| PROPERTIES.contains(&decl.property.as_str()));
     let composed = style.iter().any(composes) || found.decls.iter().any(|decl| composes(decl) && reaches_root(decl));
-    if found.added || (sized && composed) {
+    // A size that can change: an easing may carry it past both ends of the change.
+    let substituted = style
+        .iter()
+        .filter(|decl| PROPERTIES.contains(&decl.property.as_str()))
+        .map(|decl| decl.value.as_str())
+        .chain(["width", "height"].iter().filter_map(|name| root.get(name)))
+        .any(|value| value.to_ascii_lowercase().contains("var("));
+    let resized = !found.animated.is_empty()
+        || substituted
+        || found.decls.iter().any(|decl| PROPERTIES.contains(&decl.property.as_str()) && reaches_root(decl));
+    let eased = style.iter().any(overshoots) || found.decls.iter().any(|decl| overshoots(decl) && reaches_root(decl));
+    if found.added || (sized && composed) || (resized && eased) {
         return f64::INFINITY;
     }
     let sheets = found.decls.iter().filter(|decl| PROPERTIES.contains(&decl.property.as_str()));
