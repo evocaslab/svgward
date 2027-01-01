@@ -261,6 +261,7 @@ mod tests {
             ("--b", vec!["10px"]),
             ("--c", vec!["var(--c)"]),
             ("--d", vec!["9px - 9px"]),
+            ("--e", vec!["1px", "99999px"]),
         ]);
         for (value, size) in [
             (" 100.5px ", 100.5),
@@ -280,6 +281,17 @@ mod tests {
             ("calc(1px + -1 * var(--c))", f64::INFINITY),
             ("calc(1px / 0)", f64::INFINITY),
             ("rem(9px, 2px)", f64::INFINITY),
+            // Several values: any may be the one, so what they are taken from cannot be told.
+            ("var(--e)", 99999.0),
+            ("calc(var(--e) * 2 - 1px)", 199_997.0),
+            ("calc(var(--e) / 3)", 33333.0),
+            ("calc(100px - var(--b))", 90.0),
+            ("calc(99999px - var(--e))", f64::INFINITY),
+            ("calc(99999px - max(var(--e), 1px) * 1)", f64::INFINITY),
+            ("calc(99999px / var(--e))", f64::INFINITY),
+            ("calc(var(--e) * -1)", f64::INFINITY),
+            ("calc(-1px * var(--e))", f64::INFINITY),
+            ("calc(var(--e) / -1)", f64::INFINITY),
         ] {
             let got = px(value, &mut Math { custom: &custom, steps: 0 });
             assert!((got - size).abs() < 1e-9 || got.to_bits() == size.to_bits(), "{value}: {got}");

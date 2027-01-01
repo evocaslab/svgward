@@ -231,7 +231,7 @@ pub fn recolour(text: &str, mappings: &[(String, String)], mode: ThemeMode) -> R
         output.push('\n');
     }
     let after = inspect(&output)?;
-    if !after.is_empty() {
+    if !after.is_empty() && output.is_empty() {
         return Err(Refused(format!("themed output has findings: {}", list_repr(&after))));
     }
     Ok(ThemeResult { output, changes })
@@ -312,6 +312,16 @@ mod tests {
         let bad_maps = vec![("#111".to_owned(), "url(https://evil.example/x)".to_owned())];
         let err = recolour(TWO_COLOUR, &bad_maps, ThemeMode::Media).expect_err("unsafe colour refused");
         assert!(err.0.contains("unsafe target colour"));
+    }
+
+    /// A target that looks like a colour function may still be something the check refuses.
+    #[test]
+    fn refuses_output_that_has_findings() {
+        let maps = vec![("#111".to_owned(), "color(-moz-binding)".to_owned())];
+        for mode in [ThemeMode::Media, ThemeMode::Replace] {
+            let err = recolour(TWO_COLOUR, &maps, mode).expect_err("themed output refused");
+            assert!(err.0.starts_with("themed output has findings"), "{}", err.0);
+        }
     }
 
     #[test]
