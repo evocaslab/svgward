@@ -51,7 +51,8 @@ be inlined or opened as a document. Its handlers and outside links stay findings
 - No endless loop: a loop over 5 s needs an end.
 - A cycle under 333 ms may not run more than 3 times.
 - A cycle length is one of 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 1, 1.5, 2, 3, 4 or 5 s, unless `durations_ms` says otherwise.
-- Keyframes animate only `transform` (or `translate`, `rotate`, `scale`) and opacity.
+- Keyframes animate only `transform` (or `translate`, `rotate`, `scale`), `opacity`, `fill-opacity` and
+  `stroke-opacity`; they may also set `animation-timing-function`.
 
 ## Limits
 
