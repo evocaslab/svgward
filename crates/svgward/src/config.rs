@@ -77,9 +77,27 @@ impl Config {
     /// The first entry whose glob matches the path (relative, `/` separated).
     #[must_use]
     pub fn rule_for(&self, path: &str) -> Option<&Rule> {
+        self.rule_for_sep(path, std::path::MAIN_SEPARATOR)
+    }
+
+    fn rule_for_sep(&self, path: &str, sep: char) -> Option<&Rule> {
         // Windows paths come with `\`; globs are written with `/`.
-        let path = path.replace(std::path::MAIN_SEPARATOR, "/");
+        let path = normalize(path, sep);
         self.rules.iter().find(|rule| rule.paths.iter().any(|glob| matches(glob, &path)))
+    }
+}
+
+/// Normalise `sep` to `/` and drop `.` and repeated separators so `.\icons\a.svg` matches `icons/*.svg`.
+fn normalize(path: &str, sep: char) -> String {
+    let path = path.replace(sep, "/");
+    let absolute = path.starts_with('/');
+    let parts: Vec<&str> = path.split('/').filter(|p| !p.is_empty() && *p != ".").collect();
+    let joined = parts.join("/");
+    match (absolute, joined.is_empty()) {
+        (true, _) => format!("/{joined}"),
+        (false, true) if path.is_empty() => String::new(),
+        (false, true) => ".".to_owned(),
+        (false, false) => joined,
     }
 }
 
@@ -156,5 +174,18 @@ mod tests {
         assert_eq!(config, Ok((Some(Profile::Icon), Some(10))));
         assert!(Config::parse("[[rules]]\npaths = []\nprofile = \"lgoo\"\n").is_err());
         assert!(Config::parse("[[rules]]\npaths = []\nprofile = \"logo\"\nmax_byte = 1\n").is_err());
+    }
+
+    #[test]
+    fn windows_relative_paths_with_dot_match_globs() {
+        let config = Config::parse("[[rules]]\npaths = [\"icons/*.svg\"]\nprofile = \"icon\"\n").expect("config");
+        for (path, sep, want) in [
+            (r".\icons\a.svg", '\\', Some(Profile::Icon)),
+            (r"icons\.\a.svg", '\\', Some(Profile::Icon)),
+            ("./icons/a.svg", '/', Some(Profile::Icon)),
+            ("/icons/a.svg", '/', None),
+        ] {
+            assert_eq!(config.rule_for_sep(path, sep).map(|r| r.profile), want, "{path}");
+        }
     }
 }

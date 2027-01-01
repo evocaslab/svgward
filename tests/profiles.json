@@ -143,6 +143,18 @@
       "profile": "logo",
       "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\" aria-hidden=\"true\" color=\"currentColor\"><style>path{transition:opacity 0.2s}</style><path/></svg>",
       "findings": ["logo: animation without a prefers-reduced-motion rule"]
+    },
+    {
+      "name": "animation shorthand and longhands in one rule are merged",
+      "profile": "animated",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\" aria-hidden=\"true\" color=\"currentColor\"><style>rect{animation:b 0.2s;animation-iteration-count:5} @keyframes b{to{opacity:0}} @media (prefers-reduced-motion: reduce){rect{animation:none}}</style><rect/></svg>",
+      "findings": ["animated: flash risk: a cycle of 0.2 s repeats"]
+    },
+    {
+      "name": "transition longhands count as motion",
+      "profile": "logo",
+      "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\" aria-hidden=\"true\" color=\"currentColor\"><style>path{transition-property:opacity;transition-duration:0.2s}</style><path/></svg>",
+      "findings": ["logo: animation without a prefers-reduced-motion rule"]
     }
   ]
 }

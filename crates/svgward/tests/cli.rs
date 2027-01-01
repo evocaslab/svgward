@@ -216,6 +216,45 @@ fn optimize_runs_the_command_and_checks_again() {
 }
 
 #[test]
+fn optimize_defaults_to_plain_svgo() {
+    let (code, stdout, _) = run(&["fix", "--help"]);
+    assert_eq!(code, 0, "{stdout}");
+    assert!(stdout.contains("[default: svgo]"), "{stdout}");
+    assert!(!stdout.contains("svgo.config.mjs"), "{stdout}");
+}
+
+#[cfg(unix)]
+#[test]
+fn optimize_runs_plain_svgo_without_a_config_flag() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = tempfile::tempdir().expect("tempdir");
+    let src = write(dir.path(), "in.svg", &corpus("attack:onload"));
+    let svgo = dir.path().join("svgo");
+    let script = concat!(
+        "#!/bin/sh\n",
+        "if [ \"$#\" -ne 3 ] || [ \"$2\" != \"-o\" ] || [ ! -f \"$1\" ]; then\n",
+        "  echo \"unexpected args: $*\" >&2\n",
+        "  exit 2\n",
+        "fi\n",
+    );
+    std::fs::write(&svgo, script).expect("write");
+    std::fs::set_permissions(&svgo, std::fs::Permissions::from_mode(0o700)).expect("chmod");
+    let mut entries = vec![dir.path().to_path_buf()];
+    if let Some(existing) = std::env::var_os("PATH") {
+        entries.extend(std::env::split_paths(&existing));
+    }
+    let path = std::env::join_paths(entries).expect("PATH");
+    let out = Command::new(env!("CARGO_BIN_EXE_svgward"))
+        .args(["fix", &src, "--optimize"])
+        .env("PATH", path)
+        .output()
+        .expect("run svgward");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(out.status.code(), Some(0), "{stdout}");
+    assert!(!std::fs::read_to_string(&src).expect("read").contains("onload"));
+}
+
+#[test]
 fn check_json_contract() {
     let dir = tempfile::tempdir().expect("tempdir");
     let good = write(dir.path(), "good.svg", &corpus("benign"));
