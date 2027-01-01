@@ -191,6 +191,49 @@ fn an_animation_that_adds_to_no_root_size_is_accepted() {
 }
 
 #[test]
+fn an_overshooting_easing_on_a_root_size_is_refused() {
+    let frames = "@keyframes k{to{width:9px}}";
+    for easing in [
+        "cubic-bezier(0, 2, 1, 1)",
+        "CUBIC-BEZIER(0,0,1,-0.5)",
+        "cubic-bezier(0, var(--y), 1, 1)",
+        "cubic-bezier(var(--all))",
+        "linear(0, 1.5, 1)",
+        "linear(0, -.5 50%, 1)",
+        "linear(0 50%, 1)",
+        "linear(0, 1 50%)",
+        r"\63 ubic-bezier(0, 2, 1, 1)",
+    ] {
+        for body in [
+            format!("<style>svg{{animation:k 1s {easing}}} {frames}</style>"),
+            format!("<style>svg{{--e:{easing};animation:k 1s var(--e)}} {frames}</style>"),
+            format!("<style>@keyframes k{{from{{animation-timing-function:{easing}}}to{{width:9px}}}}</style>"),
+            format!("<style>svg{{transition:width 1s {easing}}} svg:hover{{width:9px}}</style>"),
+            format!("<style>svg{{transition:width 1s {easing}}}</style><animate attributeName=\"width\" to=\"9\"/>"),
+        ] {
+            assert!(refused(&svg("width=\"1\"", &body)), "{body}");
+        }
+    }
+    let attrs = "style=\"width:var(--w);transition:all 1s cubic-bezier(0,2,1,1)\"";
+    assert!(refused(&svg(attrs, "")));
+}
+
+#[test]
+fn ordinary_easing_and_overshoot_on_no_root_size_are_accepted() {
+    for body in [
+        "<style>svg{animation:k 1s cubic-bezier(.4, 0, .2, 1)} @keyframes k{to{width:9px}}</style>",
+        "<style>svg{animation:k 1s cubic-bezier(.4, 0, .2, 1), k 2s ease-in-out} @keyframes k{to{width:9px}}</style>",
+        "<style>svg{animation:k 1s linear(0, .5 25% 75%, 1)} @keyframes k{to{width:9px}}</style>",
+        "<style>svg{animation:k 1s linear(0 0%, 1 100%)} @keyframes k{to{width:9px}}</style>",
+        "<style>rect{animation:k 1s cubic-bezier(.3, 2, .6, 1)} @keyframes k{to{transform:scale(1.1)}}</style>",
+        "<style>rect{transition:all 1s cubic-bezier(0, 2, 1, 1)} svg{width:9px}</style>",
+        "<style>svg{width:9px;--icon:\"\\f101\"}</style>",
+    ] {
+        assert_eq!(svgward::inspect(&svg("width=\"1\"", body)), Ok(vec![]), "{body}");
+    }
+}
+
+#[test]
 fn the_canvas_size_is_read_in_every_unit() {
     for size in ["1e9", "99999cm", "+2e4px", "20000.", "6000MM ", "200in", "1e999", "2000em", "99999%", "20000pt"] {
         assert!(refused(&svg(&format!("width=\"{size}\""), "")), "{size}");

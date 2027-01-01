@@ -35,6 +35,9 @@ The rules the tool enforces (copied from HQ's SVG practice when the tool moved h
     size uses is refused when it cannot be read or is more than one part; keywords such as `auto` count as nothing.
     An animation that adds to a size is refused, whatever the numbers: on the root (or through a link) `by`,
     `additive="sum"` or `accumulate="sum"`; in CSS an `animation-composition` of the root other than `replace`, in a
-    file whose sheets set a size. `zoom`, `scale`, `aspect-ratio` (also that of a `viewBox`) and timing curves that
-    overshoot are not read.
+    file whose sheets set a size. A CSS easing that overshoots (a `cubic-bezier()` with a y outside 0..1, or a
+    `linear()` with an output outside 0..1 or with points that stop short of 0% or 100%) is refused where the root
+    size can change (an animation, a sheet or a `var()` sets it), whatever the numbers; arguments that cannot be read
+    count as overshooting. SMIL `keySplines` cannot overshoot. `zoom`, `scale` and `aspect-ratio` (also that of a
+    `viewBox`) are not read.
 - Serving headers (CSP, `X-Content-Type-Options: nosniff`) are the other half and belong to the server.
