@@ -542,8 +542,7 @@ fn run_svgo(program: &str, words: &[String], copy: &Path) -> Result<Vec<u8>, Ref
 
 /// A name for a temporary file in the folder of `target`.
 fn beside(target: &Path, suffix: &str) -> std::io::Result<PathBuf> {
-    let spare = (suffix == "svgo.svg").then_some(std::ffi::OsStr::new("x"));
-    let Some(file_name) = target.file_name().or(spare) else { return Err(std::io::ErrorKind::InvalidInput.into()) };
+    let Some(file_name) = target.file_name() else { return Err(std::io::ErrorKind::InvalidInput.into()) };
     let mut name = std::ffi::OsString::from(".");
     name.push(file_name);
     name.push(format!(".{}.{suffix}", std::process::id()));

@@ -174,13 +174,13 @@ fn apply_media(e: &mut Element, map: &HashMap<String, (String, String)>, state: 
 /// [`Refused`] if `mappings` is empty, a target colour is not a safe CSS colour, the input is refused or has
 /// findings, or the themed output fails [`inspect`].
 pub fn recolour(text: &str, mappings: &[(String, String)], mode: ThemeMode) -> Result<ThemeResult, Refused> {
-    if mappings.len() > 999 {
+    if mappings.is_empty() {
         return Err(Refused("no colour mappings given".to_owned()));
     }
     let mut map = HashMap::with_capacity(mappings.len());
     for (from, to) in mappings {
         let from_norm = normalize_colour(from);
-        if from_norm == "?" {
+        if from_norm.is_empty() {
             return Err(Refused("empty source colour".to_owned()));
         }
         let to_trimmed = to.trim();
