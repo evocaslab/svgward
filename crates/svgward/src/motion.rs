@@ -289,20 +289,28 @@ fn cycles(rule: &Rule, custom: &HashMap<String, String>) -> Vec<Cycle> {
                 counts.clear();
             }
             "animation-duration" => {
-                durations = split_top(&value, |c| c == ',').iter().map(|t| millis(t, false)).collect();
+                let parsed: Option<Vec<f64>> =
+                    split_top(&value, |c| c == ',').iter().map(|t| millis(t, false).filter(|&ms| ms >= 0.0)).collect();
+                if let Some(items) = parsed.filter(|items| !items.is_empty()) {
+                    durations = items;
+                }
             }
             "animation-iteration-count" => {
-                counts = split_top(&value, |c| c == ',').iter().map(|t| count_of(t)).collect();
+                let parsed: Option<Vec<f64>> =
+                    split_top(&value, |c| c == ',').iter().map(|t| count_of(t).filter(|&n| n >= 0.0)).collect();
+                if let Some(items) = parsed.filter(|items| !items.is_empty()) {
+                    counts = items;
+                }
             }
             _ => {}
         }
     }
     found.resize_with(found.len().max(durations.len()).max(counts.len()), Cycle::default);
     for (i, cycle) in found.iter_mut().enumerate() {
-        if let Some(duration) = durations.get(i % durations.len().max(1)).copied().flatten() {
+        if let Some(duration) = durations.get(i % durations.len().max(1)).copied() {
             cycle.duration = Some(duration);
         }
-        if let Some(count) = counts.get(i % counts.len().max(1)).copied().flatten() {
+        if let Some(count) = counts.get(i % counts.len().max(1)).copied() {
             cycle.count = Some(count);
         }
     }
@@ -497,5 +505,24 @@ mod tests {
         }
         assert_eq!(check("rect{transition-property:none;transition-duration:0s}"), NONE);
         assert_eq!(check("rect{transition-duration:0ms}"), NONE);
+    }
+
+    #[test]
+    fn invalid_longhand_does_not_overwrite_valid_one() {
+        let reduced = "@media (prefers-reduced-motion: reduce){rect{animation:none}}";
+        for decl in [
+            "animation-duration:0.2s;animation-iteration-count:5;animation-iteration-count:bogus",
+            "animation-duration:0.2s;animation-iteration-count:5;animation-iteration-count:2, bogus",
+            "animation-duration:0.2s;animation-iteration-count:5;animation-iteration-count:-1",
+            "animation-duration:0.2s;animation-duration:bogus;animation-iteration-count:5",
+            "animation-duration:0.2s;animation-duration:2s, bogus;animation-iteration-count:5",
+            "animation-duration:0.2s;animation-duration:-1s;animation-iteration-count:5",
+        ] {
+            assert_eq!(
+                check(&format!("rect{{{decl}}} {reduced}")),
+                vec!["flash risk: a cycle of 0.2 s repeats"],
+                "{decl}"
+            );
+        }
     }
 }

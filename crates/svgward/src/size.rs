@@ -32,6 +32,13 @@ const NO_LENGTH: [&str; 11] = [
     "fit-content",
 ];
 
+fn strip_important(value: &str) -> &str {
+    match value.rsplit_once('!') {
+        Some((before, flag)) if flag.trim().eq_ignore_ascii_case("important") => before.trim_end(),
+        _ => value,
+    }
+}
+
 fn no_length(value: &str) -> bool {
     let word = value.split('!').next().unwrap_or_default().trim().to_ascii_lowercase();
     NO_LENGTH.contains(&word.as_str())
@@ -207,7 +214,7 @@ impl Math<'_> {
                 *text = "";
                 return f64::INFINITY;
             }
-            let mut rest = *value;
+            let mut rest = strip_important(value);
             let size = self.factor(&mut rest, depth + 1);
             values.push(match size {
                 Some(size) if rest.trim().is_empty() => size,
@@ -324,8 +331,8 @@ fn collect(e: &Element, root_child: bool, found: &mut Found) {
         // One with a link may name the root, whatever its place.
         if PROPERTIES.contains(&name.as_str()) && (root_child || e.attrs.iter().any(|a| a.local == "href")) {
             found.added |= adds_up(e);
-            let values = ["from", "to", "values"].iter().filter_map(|part| e.get(part));
-            found.animated.extend(values.flat_map(|v| v.split(';')).map(str::to_owned));
+            found.animated.extend(["from", "to"].iter().filter_map(|part| e.get(part)).map(str::to_owned));
+            found.animated.extend(e.get("values").into_iter().flat_map(|v| v.split(';')).map(str::to_owned));
         }
     }
     for child in &e.children {
@@ -507,5 +514,27 @@ mod tests {
             let got = px(value, &mut Math { custom: &custom, steps: 0, spreads: 0 });
             assert!((got - size).abs() < 1e-9 || got.to_bits() == size.to_bits(), "{value}: {got}");
         }
+    }
+
+    #[test]
+    fn important_in_a_custom_property_is_removed() {
+        let custom = Custom::from([("--w", vec!["100px !important"])]);
+        let got = read("var(--w)", &custom);
+        assert!((got - 100.0).abs() < 1e-9, "{got}");
+        let bad = Custom::from([("--w", vec!["100px !invalid"])]);
+        assert!(read("var(--w)", &bad).is_infinite());
+    }
+
+    #[test]
+    fn from_and_to_are_not_split_at_semicolons() {
+        let small = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\">\
+                     <animate attributeName=\"width\" from=\"10px;99999px\" to=\"20px;99999px\"/></svg>";
+        let doc = crate::tree::parse(small).unwrap();
+        let got = super::largest(&doc.root);
+        assert!((got - 100.0).abs() < 1e-9, "{got}");
+        let list = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\">\
+                    <animate attributeName=\"width\" values=\"10px;99999px\"/></svg>";
+        let doc = crate::tree::parse(list).unwrap();
+        assert!((super::largest(&doc.root) - 99999.0).abs() < 1e-9);
     }
 }
