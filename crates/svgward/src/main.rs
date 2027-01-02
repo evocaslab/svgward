@@ -330,6 +330,7 @@ impl From<Outcome> for ExitCode {
 }
 
 /// Why one file was not handled: what to print, and the outcome it gives the run.
+#[derive(Debug)]
 struct Failure {
     why: Refused,
     outcome: Outcome,
@@ -744,5 +745,31 @@ mod tests {
         assert_eq!(shown_with_sep(r".\", '\\'), ".");
         assert_eq!(shown_with_sep("./icons/a.svg", '/'), "icons/a.svg");
         assert_eq!(shown_with_sep(r"a\b.svg", '/'), r"a\b.svg");
+    }
+
+    #[test]
+    fn theme_one_writes_only_when_changed_or_to_another_target() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("in.svg");
+        let out = dir.path().join("out.svg");
+        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect fill="#000000"/></svg>"##;
+        std::fs::write(&src, svg).unwrap();
+        let no_match = vec![("#ff0000".to_owned(), "#00ff00".to_owned())];
+        let matched = vec![("#000000".to_owned(), "currentColor".to_owned())];
+
+        assert_eq!(super::theme_one(&src, &src, &no_match, super::ThemeMode::Replace, false).unwrap(), 0);
+        assert_eq!(std::fs::read_to_string(&src).unwrap(), svg);
+
+        assert_eq!(super::theme_one(&src, &out, &no_match, super::ThemeMode::Replace, false).unwrap(), 0);
+        // Another target gets the serialized document, which may differ from the input in spacing.
+        let copied = std::fs::read_to_string(&out).unwrap();
+        assert!(copied.contains(r##"<rect fill="#000000""##), "{copied}");
+
+        assert_eq!(super::theme_one(&src, &src, &matched, super::ThemeMode::Replace, true).unwrap(), 1);
+        assert_eq!(std::fs::read_to_string(&src).unwrap(), svg);
+
+        let missing = dir.path().join("missing").join("out.svg");
+        let err = super::theme_one(&src, &missing, &matched, super::ThemeMode::Replace, false).unwrap_err();
+        assert!(err.why.0.starts_with("unwritable: "), "{}", err.why.0);
     }
 }
