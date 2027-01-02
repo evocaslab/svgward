@@ -62,8 +62,8 @@ and check again. It does not set serving headers (CSP, `nosniff`); that is the o
 
 **Animated mark.** `brand/logo-mark-animated.svg` is under 6 KB, with no script and no external reference.
 
-- The curve draws itself, the node pops in, then it holds; the loop is 5 s.
-- `prefers-reduced-motion` turns the animation off.
+- The curve draws itself, then the node lands on it: once, in 1.35 s, ending as the still mark.
+- With `prefers-reduced-motion: reduce` the still mark shows at once.
 - The static fallback is `brand/logo-mark.svg`: use it in a `<picture>` or where animation is not wanted.
 
 **Colour.** One saturated primary (teal, `#0B7A6B` light, `#5FD3C0` dark) with a contrast-tested pair in each theme.
@@ -105,7 +105,7 @@ Flat fills, no gradients. Different hue from folio (rust) and brandforge (indigo
 
 **Анімований знак.** `brand/logo-mark-animated.svg` важить до 6 КБ, без скриптів і зовнішніх посилань.
 
-- Крива малюється, вузол з'являється й лишається; цикл 5 с.
+- Крива малюється, вузол лягає на неї: один раз за 1,35 с, далі нерухомий знак.
 - `prefers-reduced-motion` вимикає анімацію.
 - Статичний запасний варіант — `brand/logo-mark.svg`.
 

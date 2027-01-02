@@ -90,9 +90,9 @@ fonts:
 
 assets:
   - {id: mark, form: mark, path: logo-mark.svg, mono: false, label: {uk: Знак, en: Mark}}
-  # Animated mark: CSS keyframes (the curve draws, the node pulses once, 5 s loop), no script; prefers-reduced-motion
-  # turns it off; logo-mark.svg is its static fallback.
-  - {id: animated-mark, form: mark, path: logo-mark-animated.svg, mono: false, label: {uk: Знак з анімацією, en: Animated mark}}
+  # Animated mark: CSS keyframes (the curve draws, the node lands), once, no script; with reduced motion
+  # it shows the still mark; logo-mark.svg is its static fallback.
+  - {id: animated-mark, form: mark, path: logo-mark-animated.svg, mono: false, animated: true, label: {uk: Знак з анімацією, en: Animated mark}}
   - {id: small-mark, form: small-mark, path: favicon.svg, mono: false, label: {uk: Малий знак (16-32 px), en: Small mark (16 to 32 px)}}
   - {id: mono-mark, form: mono, path: logo-mark-mono.svg, label: {uk: Один колір, en: One colour}}
   - {id: lockup, form: lockup, path: logo-full.svg, dark: false, mono: false, label: {uk: Лого з написом (укр), en: Lockup (Ukrainian)}}
