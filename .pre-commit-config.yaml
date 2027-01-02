@@ -5,11 +5,10 @@ repos:
     - id: trailing-whitespace
     - id: end-of-file-fixer
 - repo: https://github.com/evocaslab/dossier
-  # The generated README badges match the repo.
+  # `dossier check`: the parts of dossier.yaml are there, and the generated README blocks match the repo.
   rev: v0.10.0
   hooks:
     - id: dossier
-      args: [readme-current]
 - repo: local
   hooks:
     - id: no-backlog-files
