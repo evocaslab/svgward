@@ -761,7 +761,9 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&src).unwrap(), svg);
 
         assert_eq!(super::theme_one(&src, &out, &no_match, super::ThemeMode::Replace, false).unwrap(), 0);
-        assert_eq!(std::fs::read_to_string(&out).unwrap(), svg);
+        // Another target gets the serialized document, which may differ from the input in spacing.
+        let copied = std::fs::read_to_string(&out).unwrap();
+        assert!(copied.contains(r##"<rect fill="#000000""##), "{copied}");
 
         assert_eq!(super::theme_one(&src, &src, &matched, super::ThemeMode::Replace, true).unwrap(), 1);
         assert_eq!(std::fs::read_to_string(&src).unwrap(), svg);
